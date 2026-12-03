@@ -17,6 +17,7 @@ from schemas.public import (
     WidgetConfig,
 )
 from schemas.theme import ThemeSchema
+from services.events import store_events
 
 router = APIRouter(prefix="/public/sites", tags=["Виджет"])
 
@@ -163,5 +164,9 @@ def connect(site_id: str, body: ConnectRequest, request: Request, db: DbSession)
     status_code=status.HTTP_202_ACCEPTED,
     summary="Пачка событий от виджета",
 )
-def receive_events(site_id: str, body: EventBatch) -> EventBatchResponse:
-    return EventBatchResponse(accepted=len(body.events), duplicates=0)
+def receive_events(
+    site_id: str, body: EventBatch, request: Request, db: DbSession
+) -> EventBatchResponse:
+    site = get_public_site(db, site_id)
+    check_site_origin(request, site)
+    return store_events(db, site, body.events)

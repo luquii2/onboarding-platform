@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from sqlalchemy import BigInteger, DateTime, ForeignKey, String, UniqueConstraint, func
+from sqlalchemy import BigInteger, DateTime, ForeignKey, Index, String, UniqueConstraint, func
 from sqlalchemy.orm import Mapped, mapped_column
 
 from db import Base
@@ -9,7 +9,11 @@ from db import Base
 # События аналитики, присланные виджетом.
 class Event(Base):
     __tablename__ = "events"
-    __table_args__ = (UniqueConstraint("site_id", "event_id"),)
+    __table_args__ = (
+        UniqueConstraint("site_id", "event_id"),
+        Index("ix_events_site_occurred", "site_id", "occurred_at"),
+        Index("ix_events_site_scenario_occurred", "site_id", "scenario_id", "occurred_at"),
+    )
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
     site_id: Mapped[str] = mapped_column(ForeignKey("sites.id", ondelete="CASCADE"))

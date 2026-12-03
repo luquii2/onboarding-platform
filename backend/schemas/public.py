@@ -1,7 +1,7 @@
 from datetime import datetime
 from typing import Literal
 
-from pydantic import Field
+from pydantic import AwareDatetime, Field
 
 from schemas.base import CamelModel, ClientId, HexColor
 from schemas.project import Step, Trigger
@@ -53,11 +53,17 @@ class EventIn(CamelModel):
     device: Literal["desktop", "mobile"] | None = None
     page_url: str | None = Field(None, max_length=2048)
     message: str | None = Field(None, max_length=500)
-    occurred_at: datetime
+    occurred_at: AwareDatetime
 
 class EventBatch(CamelModel):
     events: list[EventIn] = Field(min_length=1, max_length=50)
 
+class RejectedEvent(CamelModel):
+    event_id: str
+    # UNKNOWN_VERSION | UNKNOWN_SCENARIO | UNKNOWN_STEP | BAD_TIME
+    reason: str
+
 class EventBatchResponse(CamelModel):
     accepted: int
     duplicates: int
+    rejected: list[RejectedEvent] = Field(default_factory=list)
