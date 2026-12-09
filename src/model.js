@@ -32,7 +32,7 @@ export function normalizeActions(actions) {
 
 export function createStep(pageUrl, number = 1) {
   return {
-    id: crypto.randomUUID(), title: 'Шаг ' + number, text: '', pageUrl, selector: '',
+    id: crypto.randomUUID(), title: 'Шаг ' + number, text: '', pageUrl, selector: '', ...stepDisplay({}),
     variants: { desktop: { selector: '', actions: [] }, mobile: { selector: '', actions: [] } },
   }
 }
@@ -44,7 +44,7 @@ export function normalizeStep(value, baseUrl, number = 1) {
   const legacyMobileActions = typeof value.menuToggleSelector === 'string' && value.menuToggleSelector
     ? [{ kind: 'click', selector: value.menuToggleSelector, label: 'Открыть элемент' }] : []
   return {
-    ...value,
+    ...value, ...stepDisplay(value),
     id: text(value.id, 100) || crypto.randomUUID(),
     title: typeof value.title === 'string' ? text(value.title, 120) : 'Шаг ' + number,
     text: text(value.text, 2000), pageUrl, selector: text(value.selector, 2000),
@@ -58,6 +58,18 @@ export function normalizeStep(value, baseUrl, number = 1) {
         actions: normalizeActions(value.variants?.mobile?.actions ?? legacyMobileActions),
       },
     },
+  }
+}
+
+function stepDisplay(step) {
+  const placement = ['auto', 'top', 'bottom', 'left', 'right'].includes(step.placement) ? step.placement : 'auto'
+  return {
+    placement,
+    showBack: step.showBack !== false,
+    showSkip: step.showSkip !== false,
+    showClose: step.showClose !== false,
+    highlight: step.highlight !== false,
+    dimBackground: step.dimBackground !== false,
   }
 }
 
@@ -207,7 +219,7 @@ export function createPlayback(scenario, device, baseUrl) {
     id: crypto.randomUUID(), scenarioId: scenario.id, scenarioName: scenario.name,
     color: scenario.color, index: 0, completed: [], started: false,
     steps: scenario.steps.map(step => ({
-      id: step.id, title: step.title, text: step.text,
+      id: step.id, title: step.title, text: step.text, ...stepDisplay(step),
       pageUrl: canonicalUrl(step.pageUrl, baseUrl), config: configFor(step, device),
     })),
   }
@@ -224,7 +236,7 @@ export function exportProject(project, baseUrl) {
     return {
       id: scenario.id, name: scenario.name, color: scenario.color, trigger,
       steps: scenario.steps.map(step => ({
-        id: step.id, title: step.title, text: step.text, pageUrl: canonicalUrl(step.pageUrl, baseUrl),
+        id: step.id, title: step.title, text: step.text, ...stepDisplay(step), pageUrl: canonicalUrl(step.pageUrl, baseUrl),
         selector: step.selector,
         variants: { desktop: configFor(step, 'desktop'), mobile: configFor(step, 'mobile') },
       })),

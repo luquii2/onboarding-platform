@@ -1,0 +1,9 @@
+<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="300" height="150" viewBox="0 0 300 150" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="Vector">
+<path d="M288 0H12C5.37258 0 0 5.37258 0 12V138C0 144.627 5.37258 150 12 150H288C294.627 150 300 144.627 300 138V12C300 5.37258 294.627 0 288 0Z" fill="white"/>
+<mask id="stroke0_0_8" fill="white">
+<path d="M288 0H12C5.37258 0 0 5.37258 0 12V138C0 144.627 5.37258 150 12 150H288C294.627 150 300 144.627 300 138V12C300 5.37258 294.627 0 288 0Z"/>
+</mask>
+<path d="M12 0H288C294.627 0 300 5.37258 300 12V138C300 144.627 294.627 150 288 150H12C5.37258 150 0 144.627 0 138V12C0 5.37258 5.37258 0 12 0Z" stroke-width="2" stroke="#E2E8F0" mask="url(#stroke0_0_8)"/>
+</g>
+</svg>

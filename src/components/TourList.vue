@@ -2,7 +2,9 @@
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { createScenario, exportProject, isDraft, readProject, runtimeSignature } from '../model.js'
 const props = defineProps({ api: Object, sites: Array, selectedSiteId: String })
-const emit = defineEmits(['edit', 'site-change'])
+const emit = defineEmits(['edit', 'site-change', 'installation'])
+const assetBase = import.meta.env.BASE_URL + 'design/'
+const renameDialog = ref(null), renameId = ref(''), newName = ref('')
 const selectedId = ref(''), document = ref(null), publication = ref(null), loading = ref(false), busy = ref(false), error = ref(''), notice = ref(''), filter = ref('all'), candidate = ref(null), deleteDialog = ref(null)
 const site = computed(() => props.sites?.find(item => item.id === selectedId.value))
 const tours = computed(() => (document.value?.project.scenarios || []).filter(item => item.steps.length || item.name !== 'Основной сценарий'))
@@ -75,6 +77,38 @@ async function toggle(tour) {
   finally { if (!disposed) busy.value = false }
 }
 async function askDelete(tour) { candidate.value = tour; await nextTick(); deleteDialog.value.showModal() }
+async function askRename(tour) {
+  renameId.value = tour.id
+  newName.value = tour.name
+  await nextTick()
+  renameDialog.value.showModal()
+}
+async function rename() {
+  const name = newName.value.trim()
+  if (!name || busy.value || !document.value) return
+  const project = JSON.parse(JSON.stringify(document.value.project))
+  const tour = project.scenarios.find(item => item.id === renameId.value)
+  if (!tour) return
+  tour.name = name
+  busy.value = true; error.value = ''; notice.value = ''
+  try { await commit(project); renameDialog.value?.close(); notice.value = 'Название тура сохранено в черновике.' }
+  catch (failure) { if (!disposed) error.value = failure.message }
+  finally { if (!disposed) busy.value = false }
+}
+async function duplicate(tour) {
+  if (busy.value || !document.value) return
+  const project = JSON.parse(JSON.stringify(document.value.project))
+  if (project.scenarios.length >= 20) { error.value = 'На одном сайте можно создать до 20 сценариев.'; return }
+  const copy = JSON.parse(JSON.stringify(tour))
+  copy.id = crypto.randomUUID(); copy.enabled = false
+  copy.name = Array.from(copy.name).slice(0, 112).join('') + ' (копия)'
+  for (const step of copy.steps) step.id = crypto.randomUUID()
+  project.scenarios.push(copy)
+  busy.value = true; error.value = ''; notice.value = ''
+  try { await commit(project); filter.value = 'all'; notice.value = 'Копия тура создана.' }
+  catch (failure) { if (!disposed) error.value = failure.message }
+  finally { if (!disposed) busy.value = false }
+}
 async function remove() {
   if (busy.value || !candidate.value) return
   const id = candidate.value.id, project = JSON.parse(JSON.stringify(document.value.project))
@@ -95,11 +129,25 @@ onBeforeUnmount(() => { disposed = true; request++ })
 
 <template>
   <section class="page-view tours-view">
+    <div v-if="site?.installationStatus === 'inactive' || site?.installationStatus === 'not_detected'" class="tour-install-warning">
+      <div><strong>{{ site.installationStatus === 'inactive' ? 'Виджет не отвечает' : 'Виджет не найден' }} на сайте {{ site.name }}</strong>
+        <p>Откройте сайт после установки скрипта и проверьте подключение.</p>
+      </div>
+      <button class="button" @click="emit('installation', site)">Проверить установку</button>
+    </div>
     <div class="view-filters"><label class="visually-hidden" for="tour-site">Сайт</label><select id="tour-site" v-model="selectedId" :disabled="busy"><option disabled value="">Выберите сайт</option><option v-for="item in sites" :key="item.id" :value="item.id">Сайт: {{ item.name }}</option></select><div class="filter-tabs" role="group" aria-label="Статус тура"><button v-for="item in [{ id: 'all', label: 'Все' }, { id: 'published', label: 'Опубликованные' }, { id: 'drafts', label: 'Черновики' }]" :key="item.id" :aria-pressed="filter === item.id" @click="filter = item.id">{{ item.label }}</button></div></div>
     <p v-if="error" class="form-error" role="alert">{{ error }}</p><p v-if="notice" class="form-success" role="status">{{ notice }}</p>
     <p v-if="loading" class="loading-state" role="status">Загружаем туры…</p>
-    <div v-else-if="visibleTours.length" class="panel tour-table-wrap"><table class="tour-table"><thead><tr><th>Название</th><th>Статус</th><th>Шагов</th><th>Обновлён</th><th>Включён</th><th><span class="visually-hidden">Действия</span></th></tr></thead><tbody><tr v-for="tour in visibleTours" :key="tour.id"><td><button class="tour-name" @click="emit('edit', selectedId, tour.id)">{{ tour.name }}</button><small v-if="status(tour) === 'Требует проверки'" class="tour-warning">⚠ Выберите элементы для всех шагов</small></td><td><span class="status-badge" :class="{ success: status(tour) === 'Опубликован', warning: status(tour) === 'Требует проверки', neutral: !['Опубликован', 'Требует проверки'].includes(status(tour)) }">{{ status(tour) }}</span></td><td>{{ tour.steps.length }}</td><td>{{ date(document.updatedAt) }}</td><td><input class="switch-input" type="checkbox" :aria-label="'Включить тур «' + tour.name + '»'" :checked="tour.enabled" :disabled="busy" @change="toggle(tour)"></td><td class="tour-row-actions"><button class="button small" :disabled="busy" @click="emit('edit', selectedId, tour.id)">Изменить</button><details class="row-menu"><summary aria-label="Действия с туром">⋮</summary><button :disabled="busy" @click="askDelete(tour)">Удалить тур</button></details></td></tr></tbody></table></div>
-    <div v-else class="empty-page"><h2>{{ selectedId ? filter === 'all' ? 'Создайте первый тур' : 'Туры не найдены' : 'Сначала добавьте сайт' }}</h2><p>{{ selectedId ? 'Покажите посетителям, как пользоваться вашим сайтом.' : 'После подключения сайта можно создавать интерактивное обучение.' }}</p><button v-if="selectedId && filter === 'all'" class="button primary" :disabled="busy || !document" @click="createTour">+ Создать тур</button></div>
+    <div v-else-if="visibleTours.length" class="panel tour-table-wrap"><table class="tour-table"><thead><tr><th>Название</th><th>Статус</th><th>Шагов</th><th>Обновлён</th><th>Показ</th><th><span class="visually-hidden">Действия</span></th></tr></thead><tbody><tr v-for="tour in visibleTours" :key="tour.id"><td><button class="tour-name" @click="emit('edit', selectedId, tour.id)">{{ tour.name }}</button><small v-if="status(tour) === 'Требует проверки'" class="tour-warning">⚠ Выберите элементы для всех шагов</small></td><td><span class="status-badge" :class="{ success: status(tour) === 'Опубликован', warning: status(tour) === 'Требует проверки', neutral: !['Опубликован', 'Требует проверки'].includes(status(tour)) }">{{ status(tour) }}</span></td><td>{{ tour.steps.length }}</td><td>{{ date(document.updatedAt) }}</td><td><input class="switch-input" type="checkbox" :aria-label="'Включить тур «' + tour.name + '»'" :checked="tour.enabled" :disabled="busy" @change="toggle(tour)"></td><td class="tour-row-actions"><button class="button small" :disabled="busy" @click="emit('edit', selectedId, tour.id)">Изменить</button><details class="row-menu"><summary aria-label="Действия с туром">⋮</summary><div @click="$event.currentTarget.parentElement.open = false"><button :disabled="busy" @click="askRename(tour)">Переименовать</button><button :disabled="busy" @click="duplicate(tour)">Дублировать</button><button class="danger-text" :disabled="busy" @click="askDelete(tour)">Удалить</button></div></details></td></tr></tbody></table></div>
+    <div v-else class="empty-page"><span class="empty-view-icon" aria-hidden="true"><img :src="assetBase + 'nav-tours.svg'" alt=""></span><h2>{{ selectedId ? filter === 'all' ? 'Создайте первый тур' : 'Туры не найдены' : 'Сначала добавьте сайт' }}</h2><p>{{ selectedId ? 'Покажите посетителям, как пользоваться вашим сайтом.' : 'После подключения сайта можно создавать интерактивное обучение.' }}</p><button v-if="selectedId && filter === 'all'" class="button primary" :disabled="busy || !document" @click="createTour">+ Создать тур</button></div>
+    <dialog ref="renameDialog" class="platform-dialog" aria-labelledby="rename-tour-title" @cancel="busy && $event.preventDefault()">
+      <form @submit.prevent="rename">
+        <h2 id="rename-tour-title">Переименовать тур</h2>
+        <label class="field">Название тура<input v-model="newName" required maxlength="120" :disabled="busy"></label>
+        <p v-if="error" class="form-error" role="alert">{{ error }}</p>
+        <div class="dialog-actions"><button type="button" class="button" :disabled="busy" @click="renameDialog.close()">Отмена</button><button class="button primary" :disabled="busy || !newName.trim()">Сохранить</button></div>
+      </form>
+    </dialog>
     <dialog ref="deleteDialog" class="platform-dialog" aria-labelledby="delete-tour-title" @cancel="busy && $event.preventDefault()"><h2 id="delete-tour-title">Удалить тур?</h2><p>Тур «{{ candidate?.name }}» и все его шаги будут удалены. Это действие нельзя отменить.</p><p v-if="error" class="form-error" role="alert">{{ error }}</p><div class="dialog-actions"><button class="button" :disabled="busy" @click="deleteDialog.close()">Отмена</button><button class="button danger-button" :disabled="busy" @click="remove">{{ busy ? 'Удаляем…' : 'Удалить' }}</button></div></dialog>
   </section>
 </template>

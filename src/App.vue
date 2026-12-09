@@ -620,7 +620,7 @@ onBeforeUnmount(() => { disposed = true; persistence?.dispose(); window.removeEv
       <span class="connection" :class="{ online: mainReady }">{{ mainReady ? 'Сайт подключен' : 'Подключаем сайт' }}</span>
       <button v-if="cloud" class="button primary" :disabled="editingLocked || serverState.busy || !!interaction" @click="publishProject">Опубликовать</button>
       <button v-if="playing || armed" class="button" @click="stopPreview">Остановить тур</button>
-      <button v-else class="button" :disabled="!mainReady || !steps.length || !!interaction || editingLocked" @click="startTour">Запустить тур</button>
+      <button v-else class="button" :disabled="!mainReady || !steps.length || !!interaction || editingLocked" @click="startTour">Предпросмотр</button>
     </header>
     <p class="status-bar" :role="notification ? undefined : 'status'">{{ status }}</p>
     <section v-if="cloud" class="cloud-save-panel panel" aria-label="Сохранение проекта на сервере">
@@ -721,8 +721,7 @@ onBeforeUnmount(() => { disposed = true; persistence?.dispose(); window.removeEv
 
       <div class="editor-sidebar" role="region" aria-label="Шаги и настройки тура" tabindex="0">
         <aside class="panel steps-panel">
-          <div class="panel-title"><h2>Шаги</h2><span class="count">{{ steps.length }}</span></div>
-          <button class="button add-step" :disabled="!mainReady || !!interaction || editingLocked || steps.length >= 50" @click="addStep">+ Выбрать элемент</button>
+          <div class="panel-title"><h2>Шаги тура</h2></div>
           <p v-if="!steps.length" class="empty-hint">Добавьте шаг. Он сразу появится здесь, а затем можно выбрать его цель на сайте.</p>
           <ol class="step-list">
             <li v-for="(step, index) in steps" :key="step.id" class="step-item" :class="{ active: selectedId === step.id }" :data-step-id="step.id">
@@ -736,13 +735,24 @@ onBeforeUnmount(() => { disposed = true; persistence?.dispose(); window.removeEv
               </div>
             </li>
           </ol>
+          <button class="button add-step full-width" :disabled="!mainReady || !!interaction || editingLocked || steps.length >= 50" @click="addStep">+ Добавить шаг</button>
         </aside>
 
         <aside class="panel inspector">
           <template v-if="selected">
             <div class="panel-title"><h2>Настройка шага</h2><span v-if="isDraft(selected)" class="draft-badge">Черновик</span></div>
-            <label class="field">Заголовок<input v-model="selected.title" maxlength="120" :disabled="editingLocked"></label>
-            <label class="field">Текст подсказки<textarea v-model="selected.text" rows="4" maxlength="2000" :disabled="editingLocked" placeholder="Объясните действие пользователя" /></label>
+            <label class="field">Заголовок<input v-model="selected.title" maxlength="60" :disabled="editingLocked" placeholder="Заголовок шага"></label>
+            <label class="field">Текст подсказки<textarea v-model="selected.text" rows="4" maxlength="200" :disabled="editingLocked" placeholder="Объясните действие пользователя" /></label>
+            <label class="field">Положение подсказки
+              <select v-model="selected.placement" :disabled="editingLocked">
+                <option v-for="(label, value) in { auto: 'Авто', top: 'Сверху', bottom: 'Снизу', left: 'Слева', right: 'Справа' }" :key="value" :value="value">{{ label }}</option>
+              </select>
+            </label>
+            <fieldset class="step-display-options" :disabled="editingLocked">
+              <legend>Вид подсказки</legend>
+              <label v-for="(label, key) in { showBack: 'Назад', showSkip: 'Пропустить', showClose: 'Крестик', highlight: 'Подсвечивать элемент', dimBackground: 'Затемнять фон' }" :key="key"><input type="checkbox" :checked="selected[key] !== false" @change="selected[key] = $event.target.checked"> {{ label }}</label>
+            </fieldset>
+            <p class="hint">Параметры вида шага доступны в предпросмотре. Для показа на сайте серверу нужно включить их в опубликованную конфигурацию.</p>
 
             <div v-if="interaction && interaction.kind !== 'trigger'" class="interaction-card" data-testid="interaction-card">
               <strong>{{ interaction.phase === 'record' ? 'Подготовьте нужный элемент' : 'Выберите конечный элемент' }}</strong>
@@ -769,6 +779,7 @@ onBeforeUnmount(() => { disposed = true; persistence?.dispose(); window.removeEv
               </article>
             </details>
             <label class="field color-field">Цвет кнопок тура<input v-model="color" type="color" :disabled="editingLocked"></label>
+            <button v-if="cloud" class="button primary full-width" :disabled="editingLocked || serverState.busy || !serverState.dirty" @click="saveToServer">Сохранить шаг</button>
             <p class="hint">{{ cloud ? 'Черновик сохраняется на сервере выбранного сайта.' : 'Черновик сохраняется в этом браузере.' }}</p>
           </template>
           <div v-else class="empty-inspector"><h2>Выберите шаг</h2><p>Здесь появятся текст подсказки и результаты проверки обеих версий сайта.</p></div>

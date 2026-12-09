@@ -172,7 +172,7 @@
       #offer-heading{display:flex;align-items:center;gap:14px;margin:8px 20px 22px 0}#offer-icon{display:grid;place-items:center;flex:0 0 36px;width:36px;height:36px;background:url(${JSON.stringify(assetRoot + 'offer-icon.svg')}) center no-repeat;color:var(--primary,#4f46e5);font-size:18px;font-weight:700}#offer-title{margin:0;font-size:18px}#offer-actions{display:flex;gap:12px;margin-top:22px}#offer-actions button{flex:1;min-height:36px;font-size:14px}
       #card-close{right:8px;top:5px;font-size:17px}#card-pointer{position:fixed;pointer-events:none;z-index:1}#card h2{padding-right:12px}h2{font-size:18px;line-height:22px;margin:0 0 8px;font-weight:700}p{white-space:pre-wrap;margin:0 0 16px;color:var(--tip-muted,#64748b)}small{color:var(--tip-muted,#64748b);font-size:12px}#progress{display:block;margin:0 0 16px}
       nav{display:flex;gap:6px;align-items:center;flex-wrap:wrap}button{font:inherit;font-size:12px;font-weight:700;line-height:16px;border:1px solid #e2e8f0;border-radius:6px;padding:7px 12px;background:#fff;color:#0f172a;cursor:pointer}button:focus-visible{outline:3px solid #a5b4fc;outline-offset:2px}#skip{margin-right:auto;border-color:transparent;background:transparent;color:#64748b;padding-left:0}
-      @media(max-width:600px){#offer,#notice{right:8px;bottom:8px;width:calc(100vw - 16px);max-width:none}#offer-actions button{min-height:44px}#card{width:calc(100vw - 32px);max-width:359px}}
+      @media(max-width:760px){#offer,#notice{right:8px;bottom:8px;width:calc(100vw - 16px);max-width:none}#offer-actions button{min-height:44px}#card{left:8px!important;top:auto!important;bottom:max(8px,env(safe-area-inset-bottom));width:calc(100vw - 16px);max-width:none;border-radius:16px;padding:20px}#card-pointer{display:none}#card nav button{min-height:44px}#next{flex:1}#card-close{width:44px;height:44px;top:2px;right:2px}#card h2{padding-right:20px}}
     </style><div id="blocker" hidden></div><div id="ring" hidden></div><img id="card-pointer" src="${assetRoot + 'tooltip-pointer.svg'}" alt="" hidden>
     <section id="card" role="dialog" aria-modal="true" aria-labelledby="title" aria-describedby="copy" hidden>
       <button id="card-close" aria-label="Закрыть обучение">×</button><h2 id="title"></h2><p id="copy"></p><small id="progress"></small>
@@ -211,8 +211,62 @@
     setTheme(widgetTheme)
   }
 
+  const pendingEvents = []
+  let sending = false, retryDelay = 5000, sendTimer, retryAt = 0
+
+  function scheduleEvents(delay) {
+    clearTimeout(sendTimer)
+    sendTimer = setTimeout(flushEvents, delay)
+  }
+
+  async function flushEvents() {
+    if (sending || !pendingEvents.length || Date.now() < retryAt) return
+    sending = true
+    const batch = pendingEvents.splice(0, 50)
+    // Keep requests under the browser's keepalive body limit, including UTF-8 text.
+    while (batch.length > 1 && new Blob([JSON.stringify({ events: batch })]).size > 60000) {
+      pendingEvents.unshift(batch.pop())
+    }
+    try {
+      const response = await fetch(publicEndpoint('events'), {
+        method: 'POST', credentials: 'omit', keepalive: true,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ events: batch }),
+      })
+      if (response.status === 429 || response.status >= 500) throw new Error('retry')
+      if (!response.ok) console.warn('[Onboarding] События не приняты, HTTP', response.status)
+      retryDelay = 5000
+      retryAt = 0
+    } catch {
+      pendingEvents.unshift(...batch)
+      pendingEvents.splice(200)
+      retryAt = Date.now() + retryDelay
+      retryDelay = Math.min(60000, retryDelay * 2)
+    } finally {
+      sending = false
+      if (pendingEvents.length) scheduleEvents(Math.max(retryAt - Date.now(), pendingEvents.length >= 50 ? 0 : 3000))
+    }
+  }
+
   function analytics(name, message) {
-    if (run) emit(name, { ...runState(), message, eventId: crypto.randomUUID() })
+    if (!run) return
+    const event = { ...runState(), message, eventId: crypto.randomUUID() }
+    emit(name, event)
+    if (embedded || !siteId || !publicEndpoint('events')) return
+    const { eventId, runId, scenarioId, configVersion, stepId, index } = event
+    pendingEvents.push({
+      name, eventId, runId, scenarioId, configVersion, stepId, index,
+      pageUrl: (location.origin + location.pathname).slice(0, 2048),
+      message: message ? String(message).slice(0, 500) : null,
+      device: innerWidth <= 760 ? 'mobile' : 'desktop', occurredAt: new Date().toISOString(),
+    })
+    if (pendingEvents.length > 200) pendingEvents.shift()
+    if (pendingEvents.length >= 50) void flushEvents()
+    else if (pendingEvents.length === 1 && !sending) scheduleEvents(3000)
+  }
+  if (!embedded) {
+    document.addEventListener('visibilitychange', () => { if (document.hidden) void flushEvents() })
+    window.addEventListener('pagehide', flushEvents)
   }
 
   function cancel() {
@@ -238,11 +292,15 @@
     ui()
     if (!host) return
     const rect = element.getBoundingClientRect()
-    ring.hidden = false
-    Object.assign(ring.style, { left: (rect.left - 3) + 'px', top: (rect.top - 3) + 'px', width: (rect.width + 6) + 'px', height: (rect.height + 6) + 'px', boxShadow: dimmed ? '0 0 0 9999px #0f172a66' : '0 0 0 4px #4f46e522' })
+    const step = dimmed ? run?.steps[run.index] : null
+    const highlight = step?.highlight !== false
+    const shade = dimmed && step?.dimBackground !== false
+    ring.hidden = !highlight && !shade
+    Object.assign(ring.style, { left: (rect.left - 3) + 'px', top: (rect.top - 3) + 'px', width: (rect.width + 6) + 'px', height: (rect.height + 6) + 'px', outlineStyle: highlight ? 'solid' : 'none', boxShadow: shade ? '0 0 0 9999px #0f172a66' : highlight ? '0 0 0 4px #4f46e522' : 'none' })
     if (dimmed) {
       const width = card.offsetWidth, height = card.offsetHeight
-      let left = rect.left, top = rect.bottom + 16, placement = widgetTheme.defaultPlacement || 'bottom'
+      const preferred = ['top', 'bottom', 'left', 'right'].includes(step?.placement) ? step.placement : widgetTheme.defaultPlacement
+      let left = rect.left, top = rect.bottom + 16, placement = preferred || 'bottom'
       if (placement === 'top') top = rect.top - height - 16
       if (placement === 'left') { left = rect.left - width - 16; top = rect.top }
       if (placement === 'right') { left = rect.right + 16; top = rect.top }
@@ -287,7 +345,10 @@
       result.element.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' })
       heading.textContent = step.title || 'Подсказка'; copy.textContent = step.text
       progress.textContent = 'Шаг ' + (current.index + 1) + ' из ' + current.steps.length
-      back.hidden = current.index === 0; next.textContent = current.index === current.steps.length - 1 ? 'Завершить' : 'Далее'
+      back.hidden = current.index === 0 || step.showBack === false
+      skip.hidden = !widgetTheme.showSkip || step.showSkip === false
+      shadow.getElementById('card-close').hidden = step.showClose === false
+      next.textContent = current.index === current.steps.length - 1 ? 'Завершить' : 'Далее'
       card.hidden = false; preparing = false; draw(result.element, true); next.focus({ preventScroll: true })
       analytics('step_shown'); animate()
     } catch (error) { if (!error.cancelled && run === current) finish('tour_error', 'Не удалось подготовить шаг.') }
@@ -555,9 +616,7 @@
     return true
   }
 
-  async function reportConnection() {
-    if (embedded || !siteId) return
-    let timer
+  function publicEndpoint(action) {
     try {
       let apiUrl
       if (settings.apiUrl) apiUrl = new URL(settings.apiUrl, location.href)
@@ -569,12 +628,21 @@
         apiUrl.search = ''; apiUrl.hash = ''
       }
       if (!['http:', 'https:'].includes(apiUrl.protocol) || apiUrl.username || apiUrl.password || apiUrl.search || apiUrl.hash) throw new Error('Проверьте data-api-url виджета.')
-      apiUrl.pathname = apiUrl.pathname.replace(/\/+$/, '') + '/public/sites/' + encodeURIComponent(siteId) + '/connect'
+      apiUrl.pathname = apiUrl.pathname.replace(/\/+$/, '') + '/public/sites/' + encodeURIComponent(siteId) + '/' + action
+      return apiUrl.href
+    } catch { return null }
+  }
+
+  async function reportConnection() {
+    const endpoint = !embedded && siteId && publicEndpoint('connect')
+    if (!endpoint) return
+    let timer
+    try {
       const page = new URL(location.href)
       page.search = ''; page.hash = ''
       const controller = new AbortController()
       timer = setTimeout(() => controller.abort(), 10000)
-      const response = await fetch(apiUrl.href, {
+      const response = await fetch(endpoint, {
         method: 'POST', credentials: 'omit', headers: { 'Content-Type': 'application/json' }, signal: controller.signal,
         body: JSON.stringify({ pageUrl: page.href, pageTitle: Array.from(document.title.trim()).slice(0, 256).join(''), widgetVersion: WIDGET_VERSION, configVersion }),
       })

@@ -407,7 +407,7 @@ onBeforeUnmount(() => { disposed = true; routeTicket++; authTicket++; window.rem
     </main>
 
     <main v-else-if="mode === 'auth'" class="auth-layout">
-      <section class="auth-story"><a class="auth-brand" href="#/login" @click.prevent="go('/login')">Онбординг</a><div class="auth-pitch"><h1>Создавайте подсказки<br>для своего сайта<br>без программистов</h1><p>Собирайте туры из шагов, настраивайте цвета<br>и смотрите статистику прохождения.</p><AuthIllustration /></div></section>
+      <section class="auth-story"><a class="auth-brand" href="#/login" @click.prevent="go('/login')"><span class="brand-mark" aria-hidden="true">О</span>Онбординг</a><div class="auth-pitch"><h1>Создавайте подсказки<br>для своего сайта<br><span>без программистов</span></h1><p>Собирайте туры из шагов, настраивайте цвета<br>и смотрите статистику прохождения.</p><AuthIllustration v-if="!isRegister" /></div></section>
       <section class="auth-card panel" aria-label="Вход и регистрация">
         <div class="auth-tabs"><button :class="{ active: !isRegister }" :disabled="working" @click="authError = ''; authNotice = ''; go('/login')">Вход</button><button :class="{ active: isRegister }" :disabled="working" @click="authError = ''; authNotice = ''; go('/register')">Регистрация</button></div>
         <h2>{{ isRegister ? 'Создайте аккаунт' : 'Добро пожаловать' }}</h2><p class="auth-subtitle">{{ isRegister ? 'Аккаунт компании: добавляйте сайты и туры' : 'Войдите, чтобы управлять подсказками' }}</p>
@@ -416,7 +416,7 @@ onBeforeUnmount(() => { disposed = true; routeTicket++; authTicket++; window.rem
         <form @submit.prevent="submitAuth">
           <label v-if="isRegister" class="field">Название компании<input v-model="credentials.companyName" placeholder="ООО «Ромашка»" required maxlength="200" autocomplete="organization" :disabled="working" :aria-invalid="!!fieldError(authFields, 'companyName')"></label>
           <label class="field">Email<input v-model="credentials.email" type="email" placeholder="name@company.ru" required maxlength="254" autocomplete="email" :disabled="working" :readonly="!!editorSite" :aria-invalid="!!fieldError(authFields, 'email')"></label>
-          <div class="password-field"><label class="field">Пароль<input v-model="credentials.password" :type="passwordVisible ? 'text' : 'password'" :placeholder="isRegister ? 'Не менее 8 символов' : 'Введите пароль'" required :minlength="isRegister ? 8 : 1" maxlength="128" :autocomplete="isRegister ? 'new-password' : 'current-password'" :disabled="working" :aria-invalid="!!fieldError(authFields, 'password')"></label><button type="button" :disabled="working" :aria-pressed="passwordVisible" @click="passwordVisible = !passwordVisible">{{ passwordVisible ? 'Скрыть' : 'Показать' }}</button></div>
+          <div class="password-field"><label class="field">Пароль<input v-model="credentials.password" :type="passwordVisible ? 'text' : 'password'" :placeholder="isRegister ? 'Не менее 8 символов' : 'Введите пароль'" required :minlength="isRegister ? 8 : 1" maxlength="128" :autocomplete="isRegister ? 'new-password' : 'current-password'" :disabled="working" :aria-invalid="!!fieldError(authFields, 'password')"></label><button type="button" :disabled="working" :aria-label="passwordVisible ? 'Скрыть пароль' : 'Показать пароль'" :aria-pressed="passwordVisible" @click="passwordVisible = !passwordVisible"><img :src="assetBase + 'auth-final-eye.svg'" alt=""></button></div>
           <div v-if="!isRegister" class="forgot-password"><button class="text-button" type="button" disabled title="Восстановление пароля пока не подключено">Забыли пароль?</button></div>
           <label v-if="isRegister" class="terms-field"><input v-model="credentials.acceptTerms" type="checkbox" required :disabled="working">Принимаю условия использования</label>
           <button class="button primary full-width auth-submit" type="submit" :disabled="working || !apiBase">{{ working ? 'Отправляем…' : isRegister ? 'Создать аккаунт' : 'Войти' }}</button>
@@ -433,7 +433,7 @@ onBeforeUnmount(() => { disposed = true; routeTicket++; authTicket++; window.rem
       <div v-else class="site-grid"><article v-for="site in sites" :key="site.id" class="site-card panel"><div class="site-card-title"><h2>{{ site.name }}</h2><details class="row-menu"><summary aria-label="Действия с сайтом">⋮</summary><div><button @click="openSiteSettings(site)">Настройки сайта</button><button @click="editTour(site.id)">Открыть конструктор</button></div></details></div><a :href="safeSiteUrl(site.baseUrl)" target="_blank" rel="noopener noreferrer" class="site-url">{{ site.displayUrl || site.baseUrl }}</a><span class="site-status" :class="site.installationStatus">{{ statusLabel(site.installationStatus) }}</span><div class="site-stats"><span>Туров: {{ site.scenariosCount }}</span><span>Запусков за 7 дней: {{ site.startsLast7Days ? site.startsLast7Days.toLocaleString('ru') : '—' }}</span></div><div class="site-card-actions"><button class="button" @click="selectedSiteId = site.id; navigate('/tours')">Туры</button><button class="text-button" @click="openInstallation(site)">Код подключения</button></div></article><button class="site-card add-site-card" @click="openCreateSite">+ Добавить сайт</button></div>
     </main>
 
-    <TourList v-if="mode === 'tours'" ref="toursPanel" :api="api" :sites="sites" :selected-site-id="selectedSiteId" @edit="editTour" @site-change="selectSite" />
+    <TourList v-if="mode === 'tours'" ref="toursPanel" :api="api" :sites="sites" :selected-site-id="selectedSiteId" @edit="editTour" @site-change="selectSite" @installation="openInstallation" />
     <AppearanceSettings v-if="mode === 'appearance'" ref="appearancePanel" :api="api" :sites="sites" :selected-site-id="selectedSiteId" @site-change="selectSite" />
     <AnalyticsPanel v-if="mode === 'analytics'" :sites="sites" />
 
@@ -460,15 +460,24 @@ onBeforeUnmount(() => { disposed = true; routeTicket++; authTicket++; window.rem
       <div class="dialog-heading"><h2 id="installation-title">Подключение {{ installSite?.name }}</h2><button class="dialog-close" aria-label="Закрыть код подключения" @click="installDialog.close()">×</button></div><p class="hint">Установите этот скрипт на все страницы, участвующие в обучении. Для SPA достаточно общей точки входа.</p>
       <p v-if="installBusy" role="status">Загружаем данные с сервера…</p><p v-if="installError" class="form-error" role="alert">{{ installError }}</p>
       <template v-if="installation">
-        <label class="field">Скрипт виджета<textarea class="script-output" :value="installation.scriptTag" rows="5" readonly @focus="$event.target.select()" /></label>
-        <div class="inline-actions"><button class="button primary" @click="copyScript">{{ copied ? 'Скопировано' : 'Копировать скрипт' }}</button><button class="button" :disabled="installBusy" @click="refreshInstallation">Обновить статус</button><a class="button" :href="safeSiteUrl(installSite.baseUrl)" target="_blank" rel="noopener noreferrer">Открыть сайт</a></div>
-        <p class="hint installation-status" role="status">{{ statusLabel(installation.installationStatus) }} · {{ date(installation.lastSeenAt) }}</p>
-        <p class="hint">После установки скрипта откройте сайт отдельной вкладкой, затем обновите статус. Предпросмотр в конструкторе не отправляет сигнал установки.</p>
+        <label class="field">Адрес сайта<input :value="installSite.baseUrl" readonly></label>
+        <h3>Код подключения</h3>
+        <div class="installation-code">
+          <pre tabindex="0"><code>{{ installation.scriptTag }}</code></pre>
+          <button class="button small" @click="copyScript">{{ copied ? 'Скопировано' : 'Копировать' }}</button>
+        </div>
+        <div class="installation-state" :class="installation.installationStatus" role="status">
+          <strong>{{ statusLabel(installation.installationStatus) }}</strong>
+          <p v-if="installation.lastSeenAt">Последний сигнал: {{ date(installation.lastSeenAt) }}</p>
+          <p v-else>Вставьте скрипт перед закрывающим тегом &lt;/body&gt;, откройте сайт и проверьте установку.</p>
+        </div>
+        <a :href="safeSiteUrl(installSite.baseUrl)" target="_blank" rel="noopener noreferrer" class="text-button">Открыть сайт ↗</a>
         <details v-if="localDemoSettings" class="local-demo-settings"><summary>Локальный демосайт</summary><p class="hint">Чтобы демосайт получал туры этого сайта с сервера, добавьте строки ниже в файл .env.local в корне проекта и перезапустите npm run dev.</p><textarea class="script-output" :value="localDemoSettings" rows="3" readonly aria-label="Настройки локального демосайта" @focus="$event.target.select()" /><button class="button small" @click="copyDemoSettings">{{ demoSettingsCopied ? 'Скопировано' : 'Копировать настройки демо' }}</button></details>
         <section class="observed-pages" aria-label="Страницы с виджетом"><h3>Страницы с виджетом</h3><p v-if="installPagesError" class="form-note">{{ installPagesError }}</p><ul v-else-if="installationPages.length"><li v-for="page in installationPages" :key="page.url"><a :href="safeSiteUrl(page.url)" target="_blank" rel="noopener noreferrer">{{ page.title || page.url }}</a><small>{{ date(page.lastSeenAt) }}</small></li></ul><p v-else class="hint">Сигналов со страниц пока нет.</p></section>
         <div class="inline-actions"><button class="button" :disabled="installBusy" @click="checkPublicConfig">Проверить конфигурацию с сервера</button><a :href="safeSiteUrl(installConfigUrl)" target="_blank" rel="noopener noreferrer" class="text-button">Открыть JSON конфигурации ↗</a></div>
       </template>
       <p v-if="publicResult" class="form-success" role="status">Конфигурация получена с сервера. Версия {{ publicResult.version }}, сценариев: {{ publicResult.count }}.</p>
+      <div v-if="installation" class="dialog-actions installation-actions"><button class="button" :disabled="installBusy" @click="refreshInstallation">Проверить установку</button><button class="button" @click="installDialog.close()">Готово</button></div>
     </dialog>
   </div>
 </template>
