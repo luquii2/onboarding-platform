@@ -23,7 +23,7 @@ const apiInput = ref(apiBase.value), connectionOpen = ref(false), connectionErro
 const token = ref(null), user = ref(null), previousUserId = ref(null), booting = ref(true)
 const sessionError = ref(''), accountError = ref('')
 const route = ref(location.hash.slice(1) || '/login'), mode = ref('auth'), authMode = ref('login')
-const sidebarOpen = ref(false), passwordVisible = ref(false), selectedSiteId = ref(''), toursPanel = ref(null), appearancePanel = ref(null), editorTitle = ref('Конструктор тура')
+const sidebarOpen = ref(false), passwordVisible = ref(false), selectedSiteId = ref(''), toursPanel = ref(null), appearancePanel = ref(null)
 const working = ref(false), authError = ref(''), authFields = ref([]), authNotice = ref('')
 const credentials = ref({ companyName: '', email: '', password: '', acceptTerms: false })
 const sites = ref([]), loadingSites = ref(false), pageError = ref(''), pageNotice = ref('')
@@ -54,7 +54,7 @@ const localDemoSettings = computed(() => {
 })
 const showShell = computed(() => !['auth', 'session-error'].includes(mode.value) && !!user.value)
 const activeNav = computed(() => mode.value === 'editor' ? 'tours' : mode.value)
-const pageTitle = computed(() => ({ sites: 'Сайты', tours: 'Туры', analytics: 'Аналитика', appearance: 'Настройка вида подсказок', editor: editorTitle.value })[mode.value] || 'Онбординг')
+const pageTitle = computed(() => ({ sites: 'Сайты', tours: 'Туры', analytics: 'Аналитика', appearance: 'Настройка вида подсказок', editor: 'Конструктор' })[mode.value] || 'Онбординг')
 const assetBase = import.meta.env.BASE_URL + 'design/'
 
 function clearSession() {
@@ -130,7 +130,7 @@ async function handleRoute() {
     if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password || url.origin !== site.origin) throw new ApiError('Проверьте baseUrl и origin сайта в ответе API.')
     const scenarioId = query.get('scenario')
     if (scenarioId && document.project.scenarios.some(item => item.id === scenarioId)) document.project.activeScenarioId = scenarioId
-    selectedSiteId.value = siteId; editorTitle.value = 'Конструктор тура: ' + (document.project.scenarios.find(item => item.id === document.project.activeScenarioId)?.name || document.project.scenarios[0]?.name || 'Новый тур')
+    selectedSiteId.value = siteId
     editorSite.value = site; editorDocument.value = document; mode.value = 'editor'
   } catch (error) { if (ticket === routeTicket) { pageError.value = error.message; mode.value = user.value ? 'sites' : 'auth' } }
 }
@@ -407,7 +407,7 @@ onBeforeUnmount(() => { disposed = true; routeTicket++; authTicket++; window.rem
     </main>
 
     <main v-else-if="mode === 'auth'" class="auth-layout">
-      <section class="auth-story"><a class="auth-brand" href="#/login" @click.prevent="go('/login')"><span class="brand-mark" aria-hidden="true">О</span>Онбординг</a><div class="auth-pitch"><h1>Создавайте подсказки<br>для своего сайта<br><span>без программистов</span></h1><p>Собирайте туры из шагов, настраивайте цвета<br>и смотрите статистику прохождения.</p><AuthIllustration v-if="!isRegister" /></div></section>
+      <section class="auth-story"><a class="auth-brand" href="#/login" @click.prevent="go('/login')"><span class="brand-mark" aria-hidden="true">О</span>Онбординг</a><div class="auth-pitch"><h1>Создавайте подсказки<br>для своего сайта<br><span>без программистов</span></h1><p>Собирайте туры из шагов, настраивайте цвета<br>и смотрите статистику прохождения.</p><AuthIllustration v-if="!isRegister && !authError" /></div></section>
       <section class="auth-card panel" aria-label="Вход и регистрация">
         <div class="auth-tabs"><button :class="{ active: !isRegister }" :disabled="working" @click="authError = ''; authNotice = ''; go('/login')">Вход</button><button :class="{ active: isRegister }" :disabled="working" @click="authError = ''; authNotice = ''; go('/register')">Регистрация</button></div>
         <h2>{{ isRegister ? 'Создайте аккаунт' : 'Добро пожаловать' }}</h2><p class="auth-subtitle">{{ isRegister ? 'Аккаунт компании: добавляйте сайты и туры' : 'Войдите, чтобы управлять подсказками' }}</p>
@@ -415,8 +415,8 @@ onBeforeUnmount(() => { disposed = true; routeTicket++; authTicket++; window.rem
         <p v-if="authError" class="form-error" role="alert">{{ authError }}</p><p v-if="authNotice" class="form-success" role="status">{{ authNotice }}</p>
         <form @submit.prevent="submitAuth">
           <label v-if="isRegister" class="field">Название компании<input v-model="credentials.companyName" placeholder="ООО «Ромашка»" required maxlength="200" autocomplete="organization" :disabled="working" :aria-invalid="!!fieldError(authFields, 'companyName')"></label>
-          <label class="field">Email<input v-model="credentials.email" type="email" placeholder="name@company.ru" required maxlength="254" autocomplete="email" :disabled="working" :readonly="!!editorSite" :aria-invalid="!!fieldError(authFields, 'email')"></label>
-          <div class="password-field"><label class="field">Пароль<input v-model="credentials.password" :type="passwordVisible ? 'text' : 'password'" :placeholder="isRegister ? 'Не менее 8 символов' : 'Введите пароль'" required :minlength="isRegister ? 8 : 1" maxlength="128" :autocomplete="isRegister ? 'new-password' : 'current-password'" :disabled="working" :aria-invalid="!!fieldError(authFields, 'password')"></label><button type="button" :disabled="working" :aria-label="passwordVisible ? 'Скрыть пароль' : 'Показать пароль'" :aria-pressed="passwordVisible" @click="passwordVisible = !passwordVisible"><img :src="assetBase + 'auth-final-eye.svg'" alt=""></button></div>
+          <label class="field">E-mail<input v-model="credentials.email" type="email" placeholder="name@company.ru" required maxlength="254" autocomplete="email" :disabled="working" :readonly="!!editorSite" :aria-invalid="!!fieldError(authFields, 'email')"></label>
+          <div class="password-field"><label class="field">Пароль<input v-model="credentials.password" :type="passwordVisible ? 'text' : 'password'" :placeholder="isRegister ? 'Не менее 8 символов' : 'Введите пароль'" required :minlength="isRegister ? 8 : 1" maxlength="128" :autocomplete="isRegister ? 'new-password' : 'current-password'" :disabled="working" :aria-invalid="!!fieldError(authFields, 'password')"></label><button type="button" :disabled="working" :aria-label="passwordVisible ? 'Скрыть пароль' : 'Показать пароль'" :aria-pressed="passwordVisible" @click="passwordVisible = !passwordVisible"><span class="auth-password-eye" :class="{ 'is-visible': passwordVisible }" aria-hidden="true"><img :src="assetBase + 'auth-eye-outline.svg'" alt=""><img :src="assetBase + 'auth-eye-pupil.svg'" alt=""></span></button></div>
           <div v-if="!isRegister" class="forgot-password"><button class="text-button" type="button" disabled title="Восстановление пароля пока не подключено">Забыли пароль?</button></div>
           <label v-if="isRegister" class="terms-field"><input v-model="credentials.acceptTerms" type="checkbox" required :disabled="working">Принимаю условия использования</label>
           <button class="button primary full-width auth-submit" type="submit" :disabled="working || !apiBase">{{ working ? 'Отправляем…' : isRegister ? 'Создать аккаунт' : 'Войти' }}</button>
@@ -437,10 +437,10 @@ onBeforeUnmount(() => { disposed = true; routeTicket++; authTicket++; window.rem
     <AppearanceSettings v-if="mode === 'appearance'" ref="appearancePanel" :api="api" :sites="sites" :selected-site-id="selectedSiteId" @site-change="selectSite" />
     <AnalyticsPanel v-if="mode === 'analytics'" :sites="sites" />
 
-    <MobileEditorNotice v-if="mode === 'editor'" @analytics="navigate('/analytics')" />
+    <MobileEditorNotice v-if="mode === 'editor'" :email="user?.email" @analytics="navigate('/analytics')" />
     <div v-if="editorSite && !booting" v-show="mode === 'editor'" class="cloud-editor">
       <div class="editor-heading"><button class="text-button" @click="navigate('/tours')">← Туры</button><button class="text-button" @click="go('/sites')">← Мои сайты</button><span>{{ editorSite.name }}</span><button class="text-button" @click="openInstallation(editorSite)">Код подключения</button></div>
-      <TourEditor :key="editorSite.id + ':' + previousUserId" ref="editor" class="desktop-tour-editor" :site="editorSite" :initial-document="editorDocument" :api="api" @title-change="editorTitle = 'Конструктор тура: ' + $event" />
+      <TourEditor :key="editorSite.id + ':' + previousUserId" ref="editor" class="desktop-tour-editor" :site="editorSite" :initial-document="editorDocument" :api="api" />
     </div>
 
     <dialog ref="siteDialog" class="platform-dialog" aria-labelledby="add-site-title" @cancel="siteSaving && $event.preventDefault()">

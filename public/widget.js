@@ -172,10 +172,11 @@
       #offer-heading{display:flex;align-items:center;gap:14px;margin:8px 20px 22px 0}#offer-icon{display:grid;place-items:center;flex:0 0 36px;width:36px;height:36px;background:url(${JSON.stringify(assetRoot + 'offer-icon.svg')}) center no-repeat;color:var(--primary,#4f46e5);font-size:18px;font-weight:700}#offer-title{margin:0;font-size:18px}#offer-actions{display:flex;gap:12px;margin-top:22px}#offer-actions button{flex:1;min-height:36px;font-size:14px}
       #card-close{right:8px;top:5px;font-size:17px}#card-pointer{position:fixed;pointer-events:none;z-index:1}#card h2{padding-right:12px}h2{font-size:18px;line-height:22px;margin:0 0 8px;font-weight:700}p{white-space:pre-wrap;margin:0 0 16px;color:var(--tip-muted,#64748b)}small{color:var(--tip-muted,#64748b);font-size:12px}#progress{display:block;margin:0 0 16px}
       nav{display:flex;gap:6px;align-items:center;flex-wrap:wrap}button{font:inherit;font-size:12px;font-weight:700;line-height:16px;border:1px solid #e2e8f0;border-radius:6px;padding:7px 12px;background:#fff;color:#0f172a;cursor:pointer}button:focus-visible{outline:3px solid #a5b4fc;outline-offset:2px}#skip{margin-right:auto;border-color:transparent;background:transparent;color:#64748b;padding-left:0}
-      @media(max-width:760px){#offer,#notice{right:8px;bottom:8px;width:calc(100vw - 16px);max-width:none}#offer-actions button{min-height:44px}#card{left:8px!important;top:auto!important;bottom:max(8px,env(safe-area-inset-bottom));width:calc(100vw - 16px);max-width:none;border-radius:16px;padding:20px}#card-pointer{display:none}#card nav button{min-height:44px}#next{flex:1}#card-close{width:44px;height:44px;top:2px;right:2px}#card h2{padding-right:20px}}
+      #step-dots{display:none}
+      @media(max-width:760px){#offer,#notice{right:8px;bottom:8px;width:calc(100vw - 16px);max-width:none}#offer-actions button{min-height:44px}#card{left:8px!important;top:auto!important;bottom:max(8px,env(safe-area-inset-bottom));width:calc(100vw - 16px);max-width:none;border-radius:16px;padding:20px 15px 30px}#card-pointer{display:none}#card nav{gap:10px}#card nav button{min-height:48px;font-size:14px}#next,#back{flex:1}#card-close{width:44px;height:44px;top:10px;right:7px;color:var(--tip-text,#0f172a)}#card h2{padding-right:30px}#progress{display:flex;align-items:center;justify-content:space-between;margin:24px 8px 28px 0}#step-dots{display:flex;gap:8px}#step-dots span{width:8px;height:8px;border-radius:50%;background:#cbd5e1}#step-dots .current{background:var(--primary,#4f46e5)}}
     </style><div id="blocker" hidden></div><div id="ring" hidden></div><img id="card-pointer" src="${assetRoot + 'tooltip-pointer.svg'}" alt="" hidden>
     <section id="card" role="dialog" aria-modal="true" aria-labelledby="title" aria-describedby="copy" hidden>
-      <button id="card-close" aria-label="Закрыть обучение">×</button><h2 id="title"></h2><p id="copy"></p><small id="progress"></small>
+      <button id="card-close" aria-label="Закрыть обучение">×</button><h2 id="title"></h2><p id="copy"></p><small id="progress"><span id="step-progress-label"></span><span id="step-dots" aria-hidden="true"></span></small>
       <nav aria-label="Управление туром"><button id="skip">Пропустить</button><button id="back">Назад</button><button id="next">Далее</button></nav>
     </section>
     <aside id="offer" role="complementary" aria-label="Обучение на сайте" hidden>
@@ -323,6 +324,30 @@
   }
   const animate = () => { if (!raf && !validator) raf = requestAnimationFrame(tick) }
 
+  function renderStepText(value) {
+    const markup = /\*\*([^*\n]+)\*\*|\*([^*\n]+)\*|\[([^\]\n]+)\]\((https?:\/\/[^\s()]+)\)/gi
+    copy.replaceChildren()
+    let offset = 0
+    for (const match of value.matchAll(markup)) {
+      copy.append(value.slice(offset, match.index))
+      const [, bold, italic, label, href] = match
+      const node = document.createElement(href ? 'a' : bold ? 'strong' : 'em')
+      if (href) {
+        let link
+        try { link = new URL(href) } catch { /* Leave invalid markup as text. */ }
+        if (!link || link.username || link.password || !['https:', 'http:'].includes(link.protocol)) {
+          copy.append(match[0]); offset = match.index + match[0].length
+          continue
+        }
+        node.href = link.href; node.target = '_blank'; node.rel = 'noopener noreferrer'
+      }
+      node.textContent = label || bold || italic
+      copy.append(node)
+      offset = match.index + match[0].length
+    }
+    copy.append(value.slice(offset))
+  }
+
   async function showStep() {
     if (!run) return
     const current = run, token = ++epoch, step = current.steps[current.index]
@@ -343,10 +368,17 @@
       if (result.state !== 'ready') { finish('tour_error', result.message); return }
       current.target = result.element
       result.element.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' })
-      heading.textContent = step.title || 'Подсказка'; copy.textContent = step.text
-      progress.textContent = 'Шаг ' + (current.index + 1) + ' из ' + current.steps.length
+      heading.textContent = step.title || 'Подсказка'; renderStepText(step.text)
+      shadow.getElementById('step-progress-label').textContent = 'Шаг ' + (current.index + 1) + ' из ' + current.steps.length
+      const dots = shadow.getElementById('step-dots')
+      const firstDot = Math.max(0, Math.min(current.index - 3, current.steps.length - 7))
+      dots.replaceChildren(...current.steps.slice(firstDot, firstDot + 7).map((_, index) => {
+        const dot = document.createElement('span')
+        dot.classList.toggle('current', index + firstDot === current.index)
+        return dot
+      }))
       back.hidden = current.index === 0 || step.showBack === false
-      skip.hidden = !widgetTheme.showSkip || step.showSkip === false
+      skip.hidden = !widgetTheme.showSkip || step.showSkip === false || current.index === current.steps.length - 1
       shadow.getElementById('card-close').hidden = step.showClose === false
       next.textContent = current.index === current.steps.length - 1 ? 'Завершить' : 'Далее'
       card.hidden = false; preparing = false; draw(result.element, true); next.focus({ preventScroll: true })

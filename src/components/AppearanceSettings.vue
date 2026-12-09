@@ -7,6 +7,19 @@ const selectedId = ref(''), theme = ref({ ...DEFAULT_THEME }), baseline = ref(JS
 const placements = [{ value: 'top', label: 'Сверху' }, { value: 'bottom', label: 'Снизу' }, { value: 'left', label: 'Слева' }, { value: 'right', label: 'Справа' }]
 const dirty = computed(() => JSON.stringify(theme.value) !== baseline.value)
 const loaded = ref(false)
+const previewImage = import.meta.env.BASE_URL + 'design/theme-site-preview.jpg'
+const contrast = computed(() => {
+  const luminance = value => {
+    if (!/^#[0-9a-f]{6}$/i.test(value)) return null
+    const [r, g, b] = [1, 3, 5].map(i => {
+      const channel = parseInt(value.slice(i, i + 2), 16) / 255
+      return channel <= .04045 ? channel / 12.92 : ((channel + .055) / 1.055) ** 2.4
+    })
+    return .2126 * r + .7152 * g + .0722 * b
+  }
+  const text = luminance(theme.value.textColor), background = luminance(theme.value.backgroundColor)
+  return text === null || background === null ? null : (Math.max(text, background) + .05) / (Math.min(text, background) + .05)
+})
 const previewStyle = computed(() => ({ '--tip-primary': theme.value.primaryColor, '--tip-text': theme.value.textColor, '--tip-muted': theme.value.textColor.toLowerCase() === '#0f172a' ? '#64748b' : theme.value.textColor, '--tip-bg': theme.value.backgroundColor, '--tip-radius': theme.value.borderRadius + 'px', fontFamily: theme.value.fontFamily }))
 let ticket = 0, disposed = false
 watch(() => [props.sites, props.selectedSiteId], () => { selectedId.value = props.sites?.find(site => site.id === props.selectedSiteId)?.id || props.sites?.find(site => site.id === selectedId.value)?.id || props.sites?.[0]?.id || '' }, { immediate: true })
@@ -48,13 +61,25 @@ onBeforeUnmount(() => { disposed = true; ticket++ })
     <div v-else-if="selectedId" class="appearance-grid">
       <form class="panel appearance-form" @submit.prevent="save">
         <fieldset :disabled="saving || !loaded"><legend>Цвета</legend><label v-for="item in [{ key: 'primaryColor', label: 'Основной цвет' }, { key: 'textColor', label: 'Цвет текста' }, { key: 'backgroundColor', label: 'Фон подсказки' }]" :key="item.key" class="theme-color-field"><span>{{ item.label }}</span><div><input v-model="theme[item.key]" type="color" :aria-label="item.label"><input v-model="theme[item.key]" type="text" :aria-label="item.label + ' HEX'" pattern="#[0-9a-fA-F]{6}" maxlength="7" required></div></label></fieldset>
+        <p v-if="contrast !== null" class="theme-contrast" :class="{ 'low-contrast': contrast < 4.5 }" role="status">Контраст текста и фона: {{ contrast.toLocaleString('ru', { maximumFractionDigits: 1 }) }} : 1, {{ contrast < 4.5 ? 'недостаточно' : 'достаточно' }}</p>
         <label class="field theme-field">Шрифт<select v-model="theme.fontFamily" :disabled="saving"><option>Inter</option><option>Arial</option><option>Georgia</option><option value="system-ui">Системный</option></select></label>
         <label class="field theme-field">Скругление углов<div class="radius-control"><input v-model.number="theme.borderRadius" type="range" min="0" max="32" :disabled="saving"><output>{{ theme.borderRadius }} px</output></div></label>
         <fieldset class="placement-field" :disabled="saving"><legend>Положение подсказки</legend><div class="segmented"><button v-for="item in placements" :key="item.value" type="button" :aria-pressed="theme.defaultPlacement === item.value" @click="theme.defaultPlacement = item.value">{{ item.label }}</button></div></fieldset>
         <label class="switch-field">Показывать счётчик шагов<input v-model="theme.showProgress" class="switch-input" type="checkbox" :disabled="saving"></label>
         <label class="switch-field">Показывать кнопку «Пропустить»<input v-model="theme.showSkip" class="switch-input" type="checkbox" :disabled="saving"></label>
       </form>
-      <section class="panel theme-preview-panel" aria-label="Предпросмотр оформления"><div class="panel-title"><h2>Предпросмотр</h2><div class="segmented"><button :aria-pressed="device === 'desktop'" @click="device = 'desktop'">ПК</button><button :aria-pressed="device === 'mobile'" @click="device = 'mobile'">Телефон</button></div></div><div class="theme-demo" :class="{ 'is-mobile': device === 'mobile' }" :style="previewStyle"><div class="demo-block demo-header">Шапка сайта</div><div class="demo-block demo-banner">Баннер</div><div class="theme-target">Кнопка</div><article class="theme-tooltip" :class="'placement-' + theme.defaultPlacement"><h3>Заголовок шага</h3><p>Текст подсказки, который увидит пользователь.</p><small v-if="theme.showProgress">Шаг 2 из 5</small><nav><span v-if="theme.showSkip">Пропустить</span><button disabled>Назад</button><button class="theme-next" disabled>Далее</button></nav></article></div></section>
+      <section class="panel theme-preview-panel" aria-label="Предпросмотр оформления">
+        <div class="panel-title"><h2>Предпросмотр</h2><div class="segmented"><button :aria-pressed="device === 'desktop'" @click="device = 'desktop'">Компьютер</button><button :aria-pressed="device === 'mobile'" @click="device = 'mobile'">Телефон</button></div></div>
+        <div class="theme-demo" :class="{ 'is-mobile': device === 'mobile' }" :style="previewStyle">
+          <img class="theme-site-preview" :src="previewImage" alt="">
+          <article class="theme-tooltip" :class="'placement-' + theme.defaultPlacement">
+            <span class="theme-card-close" aria-hidden="true">×</span><h3>Бесплатный урок</h3><p>Нажмите, чтобы записаться<br>на бесплатный урок.</p>
+            <small v-if="theme.showProgress">Шаг 2 из 3</small>
+            <nav><span v-if="theme.showSkip">Пропустить</span><button disabled>Назад</button><button class="theme-next" disabled>Далее</button></nav>
+          </article>
+        </div>
+        <div class="theme-preview-caption"><strong>Так будет выглядеть подсказка на вашем сайте</strong><p>Изменения применяются после нажатия «Сохранить».</p></div>
+      </section>
     </div>
     <div v-else class="empty-page"><h2>Сначала добавьте сайт</h2><p>У каждого сайта свои настройки оформления подсказок.</p></div>
   </section>
