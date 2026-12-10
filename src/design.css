@@ -219,8 +219,8 @@ h3 { font-size: 14px; font-weight: 700; }
 .radius-control output { min-width: 56px; font-size: 14px; font-weight: 400; color: var(--muted); }
 .switch-field { display: flex; justify-content: space-between; align-items: center; gap: 16px; font-size: 14px; font-weight: 400; margin: 40px 0 0; }
 .switch-field + .switch-field { margin-top: 24px; }
-.theme-preview-panel .panel-title { flex-wrap: wrap; margin: 0 0 16px; }
-.theme-preview-panel .segmented button { min-height: 32px; padding: 6px 20px; font-size: 12px; }
+.theme-preview-panel { display: grid; grid-template-rows: auto 1fr; min-height: 320px; }
+.theme-preview-panel .panel-title { margin: 0; }
 .theme-demo { display: grid; place-items: center; padding: 24px 0; }
 .demo-block { display: grid; place-items: center; border: 1px solid #cbd5e1; border-radius: 8px; background: #e2e8f0; font-size: 12px; color: var(--muted); }
 .demo-header { height: 70px; width: 100%; }
@@ -230,9 +230,9 @@ h3 { font-size: 14px; font-weight: 700; }
 .theme-tooltip h3 { font-size: 18px; color: inherit; margin: 0 0 8px; }
 .theme-tooltip p { color: var(--tip-muted, #64748b); font-size: 14px; line-height: 20px; margin: 0 0 16px; }
 .theme-tooltip small { color: var(--tip-muted, #64748b); font-size: 12px; }
-.theme-tooltip nav { display: flex; justify-content: flex-end; align-items: center; flex-wrap: wrap; gap: 6px; margin-top: 16px; }
-.theme-tooltip nav span { flex-basis: 100%; color: var(--muted); font-size: 12px; }
-.theme-tooltip button { min-height: 32px; padding: 6px 12px; border: 1px solid var(--border); border-radius: 6px; background: #fff; opacity: 1; color: var(--tip-text); font-size: 12px; }
+.theme-tooltip nav { display: flex; justify-content: flex-end; align-items: center; gap: 6px; margin-top: 16px; }
+.theme-tooltip nav span { margin-right: auto; color: var(--tip-muted); font-size: 12px; font-weight: 700; }
+.theme-tooltip button { min-height: 32px; min-width: 0; padding: 6px; border: 1px solid var(--border); border-radius: 6px; background: #fff; opacity: 1; color: var(--tip-text); font-size: 12px; }
 .theme-tooltip .theme-next { background: var(--tip-primary); color: white; border-color: transparent; }
 .theme-card-close { position: absolute; top: 8px; right: 12px; color: var(--tip-muted); }
 .editor-heading { margin: 0; padding: 12px 24px 0; font-size: 12px; gap: 16px; max-width: none; }
