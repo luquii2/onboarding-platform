@@ -1,6 +1,7 @@
 import { mkdir, readFile, writeFile, copyFile } from 'node:fs/promises'
 import { resolve, dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { createHash } from 'node:crypto'
 import { widgetScriptTag } from '../src/widgetInstallation.js'
 
 const demoConnection = {
@@ -43,6 +44,10 @@ export function injectWidget(html, config, widget = {}) {
 export async function buildHostedDemo(root, value, widget = {}) {
   const config = hostedConfig(value)
   const source = join(root, 'demo-source'), output = join(root, 'dist/demo')
+  const widgetSource = await readFile(join(root, 'dist/widget.js'))
+  const widgetUrl = new URL(config.widgetUrl)
+  widgetUrl.searchParams.set('v', createHash('sha256').update(widgetSource).digest('hex').slice(0, 12))
+  config.widgetUrl = widgetUrl.href
   await mkdir(output, { recursive: true })
   for (const name of ['index.html', 'courses.html', 'course.html', 'signup.html']) {
     const html = await readFile(join(source, name), 'utf8')
