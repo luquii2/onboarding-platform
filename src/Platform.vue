@@ -394,14 +394,8 @@ onBeforeUnmount(() => { disposed = true; routeTicket++; authTicket++; window.rem
 
 <template>
   <div class="platform-shell" :class="{ 'has-sidebar': showShell, 'sidebar-collapsed': showShell && sidebarCollapsed, 'editor-open': mode === 'editor' && editorSite && !booting, 'auth-shell': mode === 'auth' }">
-    <SidebarNav v-if="showShell" :active="activeNav" :open="sidebarOpen" :account-name="displayName" @navigate="navigate" @close="sidebarOpen = false" @connection="connectionOpen = !connectionOpen" @logout="signOut()" @logout-all="signOut(true)" />
+    <SidebarNav v-if="showShell" :active="activeNav" :open="sidebarOpen" :collapsed="sidebarCollapsed" @toggle-collapse="toggleDesktopSidebar" :account-name="displayName" @navigate="navigate" @close="sidebarOpen = false" @connection="connectionOpen = !connectionOpen" @logout="signOut()" @logout-all="signOut(true)" />
     <header class="platform-header" :class="{ 'auth-header': mode === 'auth' || mode === 'session-error', 'editor-page-header': mode === 'editor' }">
-      <button v-if="showShell" type="button" class="desktop-sidebar-toggle"
-        :aria-label="sidebarCollapsed ? 'Показать боковое меню' : 'Скрыть боковое меню'"
-        :title="sidebarCollapsed ? 'Показать боковое меню' : 'Скрыть боковое меню'"
-        :aria-expanded="!sidebarCollapsed" aria-controls="main-sidebar" @click="toggleDesktopSidebar">
-        <span aria-hidden="true">{{ sidebarCollapsed ? '›' : '‹' }}</span>
-      </button>
       <button v-if="showShell" class="menu-toggle" aria-label="Открыть главное меню" :aria-expanded="sidebarOpen" @click="sidebarOpen = !sidebarOpen">☰</button>
       <h1 v-if="showShell" class="page-title">{{ pageTitle }}</h1>
       <div class="platform-nav">
@@ -468,12 +462,6 @@ onBeforeUnmount(() => { disposed = true; routeTicket++; authTicket++; window.rem
         :site="editorSite" :initial-document="editorDocument" :api="api" @appearance="navigate('/appearance')">
         <template #breadcrumbs>
           <nav class="editor-heading" aria-label="Хлебные крошки">
-            <button type="button" class="desktop-sidebar-toggle"
-              :aria-label="sidebarCollapsed ? 'Показать боковое меню' : 'Скрыть боковое меню'"
-              :title="sidebarCollapsed ? 'Показать боковое меню' : 'Скрыть боковое меню'"
-              :aria-expanded="!sidebarCollapsed" aria-controls="main-sidebar" @click="toggleDesktopSidebar">
-              <span aria-hidden="true">{{ sidebarCollapsed ? '›' : '‹' }}</span>
-            </button>
             <button class="menu-toggle" aria-label="Открыть главное меню" :aria-expanded="sidebarOpen" @click="sidebarOpen = !sidebarOpen">☰</button>
             <a href="#/sites" @click.prevent="go('/sites')">Мои сайты</a>
             <span aria-hidden="true">›</span>

@@ -534,25 +534,29 @@ h3 { font-size: 14px; font-weight: 700; }
 .desktop-sidebar-toggle { display: none; }
 @media (min-width: 901px) {
   .platform-shell.has-sidebar { --sidebar-width: 240px; padding-left: var(--sidebar-width); }
-  .platform-shell.has-sidebar.sidebar-collapsed { --sidebar-width: 0px; }
-  .sidebar-collapsed .sidebar { display: none; }
+  .platform-shell.has-sidebar.sidebar-collapsed { --sidebar-width: 48px; }
+  .has-sidebar .sidebar { width: var(--sidebar-width); }
+  .sidebar-collapsed .sidebar > :not(.desktop-sidebar-toggle) { display: none; }
+  .sidebar .sidebar-brand { padding-right: 48px; }
   .desktop-sidebar-toggle {
     display: grid;
     place-items: center;
-    flex: 0 0 36px;
-    width: 36px;
-    height: 36px;
+    position: absolute;
+    top: 20px;
+    right: 8px;
+    width: 32px;
+    height: 32px;
     padding: 0;
-    border: 1px solid var(--border);
+    border: 0;
     border-radius: 8px;
-    background: white;
-    color: var(--muted);
+    background: transparent;
+    color: #c7d2fe;
     font-size: 24px;
     line-height: 1;
   }
   .desktop-sidebar-toggle:hover {
-    background: var(--primary-light);
-    color: var(--primary);
+    background: #ffffff19;
+    color: white;
   }
 }
 
@@ -575,7 +579,6 @@ h3 { font-size: 14px; font-weight: 700; }
 .editor-header .editor-heading > span { flex: none; }
 .editor-heading a { color: var(--primary); }
 .editor-heading [aria-current] { min-width: 0; overflow-wrap: anywhere; }
-.editor-heading .desktop-sidebar-toggle { margin-right: 4px; }
 .workspace { height: max(360px, calc(100dvh - 144px)); }
 .editor-sidebar { display: flex; flex-direction: column; overflow: hidden; }
 .editor-sidebar.is-editing { overflow-y: auto; }
