@@ -16,10 +16,10 @@ export default defineConfig(({ mode }) => {
           const path = (req.url || '').split('?')[0]
           if (!path.startsWith('/demo/')) return next()
           const name = path.slice('/demo/'.length) || 'index.html'
-          if (!['index.html', 'courses.html', 'course.html', 'signup.html', 'style.css', 'onboarding.json'].includes(name)) return next()
+          if (!['index.html', 'courses.html', 'course.html', 'signup.html', 'style.css'].includes(name)) return next()
           try {
             let body = await readFile(resolve(process.cwd(), 'demo-source', name), 'utf8')
-            if (name.endsWith('.html')) body = body.replace(/<script\b[^>]*data-site-id="demo-school"[^>]*><\/script>/, widgetScriptTag({ src: '/widget.js', editorOrigin: 'self', siteId: env.VITE_WIDGET_SITE_ID || 'demo-school', configUrl: env.VITE_WIDGET_CONFIG_URL || './onboarding.json' }))
+            if (name.endsWith('.html')) body = body.replace(/<script\b[^>]*data-site-id="demo-school"[^>]*><\/script>/, widgetScriptTag({ src: '/widget.js', editorOrigin: 'self', siteId: env.VITE_WIDGET_SITE_ID || 'demo-school', configUrl: env.VITE_WIDGET_CONFIG_URL || '' }))
             res.setHeader('Content-Type', name.endsWith('.html') ? 'text/html; charset=utf-8' : name.endsWith('.css') ? 'text/css; charset=utf-8' : 'application/json; charset=utf-8')
             res.end(body)
           } catch (error) { next(error) }

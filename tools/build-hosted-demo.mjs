@@ -3,6 +3,11 @@ import { resolve, dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { widgetScriptTag } from '../src/widgetInstallation.js'
 
+const demoConnection = {
+  siteId: '9fde4512-4550-4ea2-a9e6-bd485bb7e41e',
+  configUrl: 'https://onboarding-platform-api-4on8.onrender.com/api/v1/public/sites/9fde4512-4550-4ea2-a9e6-bd485bb7e41e/config',
+}
+
 export function hostedConfig(value) {
   if (!value) throw new Error('Укажите VITE_DEMO_SITE_URL для опубликованного демосайта.')
   const url = new URL(value)
@@ -31,7 +36,7 @@ export function injectWidget(html, config, widget = {}) {
   })
   if (!/<\/body\s*>/i.test(cleaned)) throw new Error('В странице не найдена закрывающая часть body.')
   if (!!widget.siteId !== !!widget.configUrl) throw new Error('Для демосайта задайте вместе VITE_WIDGET_SITE_ID и VITE_WIDGET_CONFIG_URL.')
-  const script = '\n<!-- onboarding-hosted-widget -->\n' + widgetScriptTag({ src: config.widgetUrl, editorOrigin: config.editorOrigin, siteId: widget.siteId || 'demo-school', configUrl: widget.configUrl || new URL('onboarding.json', config.demoUrl).href }) + '\n'
+  const script = '\n<!-- onboarding-hosted-widget -->\n' + widgetScriptTag({ src: config.widgetUrl, editorOrigin: config.editorOrigin, siteId: widget.siteId || demoConnection.siteId, configUrl: widget.configUrl || demoConnection.configUrl }) + '\n'
   return cleaned.replace(/<\/body\s*>/i, script + '</body>')
 }
 
@@ -44,7 +49,6 @@ export async function buildHostedDemo(root, value, widget = {}) {
     await writeFile(join(output, name), injectWidget(html, config, widget))
   }
   await copyFile(join(source, 'style.css'), join(output, 'style.css'))
-  await copyFile(join(source, 'onboarding.json'), join(output, 'onboarding.json'))
   console.log('Демосайт добавлен в dist/demo. Origin редактора: ' + config.editorOrigin)
 }
 
