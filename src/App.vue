@@ -631,7 +631,6 @@ onBeforeUnmount(() => { disposed = true; persistence?.dispose(); window.removeEv
 <template>
   <main class="app-shell">
     <header class="editor-header">
-      <slot name="breadcrumbs" />
       <div class="app-header">
         <div v-if="editingStep" class="editor-breadcrumb">{{ scenario.name }} › {{ editingStep.isNew ? 'Новый шаг' : 'Шаг ' + (steps.findIndex(step => step.id === editingStep.id) + 1) }}</div>
         <div v-else class="editor-title-controls"><span class="editor-title-label">Конструктор тура:</span><DropdownSelect class="scenario-select" :model-value="scenario.id" :options="launchOptions" label="Выберите сценарий" :disabled="editingLocked || !!interaction" compact @update:model-value="chooseScenario" /><button class="button create-scenario-button" aria-label="Создать тур" title="Создать тур" :disabled="editingLocked || !!interaction || project.scenarios.length >= 20" @click="addScenario"></button></div>
@@ -642,6 +641,7 @@ onBeforeUnmount(() => { disposed = true; persistence?.dispose(); window.removeEv
         <button v-else class="button" :disabled="!mainReady || !steps.length || !!interaction || editingLocked" @click="previewEditedTour">{{ editingStep ? 'Предпросмотр тура' : 'Предпросмотр' }}</button>
       </div>
     </header>
+    <slot name="breadcrumbs" />
     <div v-if="notification" class="launch-notice" role="status" aria-live="polite">
       <button class="notice-close" aria-label="Закрыть уведомление" @click="clearNotification">×</button>
       <strong>{{ notification.title }}</strong><p>{{ notification.text }}</p>

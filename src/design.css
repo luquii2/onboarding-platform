@@ -575,10 +575,27 @@ h3 { font-size: 14px; font-weight: 700; }
   border-bottom: 1px solid var(--border);
   box-shadow: 0 2px 6px #0f172a0a;
 }
-.editor-header .editor-heading { padding: 0; gap: 8px; margin-bottom: 8px; }
-.editor-header .editor-heading > span { flex: none; }
-.editor-heading a { color: var(--primary); }
-.editor-heading [aria-current] { min-width: 0; overflow-wrap: anywhere; }
+.editor-path {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  min-height: 28px;
+  margin-bottom: 12px;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 20px;
+}
+.editor-path a {
+  padding: 3px 6px;
+  border-radius: 6px;
+  color: inherit;
+  text-decoration: none;
+}
+.editor-path a:first-of-type { margin-left: -6px; }
+.editor-path a:hover { color: var(--primary); background: var(--primary-light); }
+.editor-path [aria-current] { min-width: 0; color: var(--ink); font-weight: 600; overflow-wrap: anywhere; }
+.editor-header:has(+ .editor-path) { margin-bottom: 8px; }
 .workspace { height: max(360px, calc(100dvh - 144px)); }
 .editor-sidebar { display: flex; flex-direction: column; overflow: hidden; }
 .editor-sidebar.is-editing { overflow-y: auto; }

@@ -461,7 +461,7 @@ onBeforeUnmount(() => { disposed = true; routeTicket++; authTicket++; window.rem
       <TourEditor :key="editorSite.id + ':' + previousUserId" ref="editor" class="desktop-tour-editor"
         :site="editorSite" :initial-document="editorDocument" :api="api" @appearance="navigate('/appearance')">
         <template #breadcrumbs>
-          <nav class="editor-heading" aria-label="Хлебные крошки">
+          <nav class="editor-path" aria-label="Хлебные крошки">
             <button class="menu-toggle" aria-label="Открыть главное меню" :aria-expanded="sidebarOpen" @click="sidebarOpen = !sidebarOpen">☰</button>
             <a href="#/sites" @click.prevent="go('/sites')">Мои сайты</a>
             <span aria-hidden="true">›</span>
