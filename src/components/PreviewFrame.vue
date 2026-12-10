@@ -100,7 +100,7 @@ defineExpose({ request, connected, handshake })
 </template>
 
 <style scoped>
-.frame-container { width: 100%; min-width: 0; overflow: hidden; }
+.frame-container { flex: 0 0 100%; width: 100%; min-width: 0; overflow: hidden; }
 .fit-height { height: 100%; min-height: 0; }
 .frame-stage { position: relative; margin: 0 auto; }
 iframe { position: absolute; top: 0; left: 0; display: block; border: 0; background: white; transform-origin: top left; }

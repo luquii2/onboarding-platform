@@ -630,14 +630,17 @@ onBeforeUnmount(() => { disposed = true; persistence?.dispose(); window.removeEv
 
 <template>
   <main class="app-shell">
-    <header class="app-header">
-      <div v-if="editingStep" class="editor-breadcrumb">{{ scenario.name }} › {{ editingStep.isNew ? 'Новый шаг' : 'Шаг ' + (steps.findIndex(step => step.id === editingStep.id) + 1) }}</div>
-      <div v-else class="editor-title-controls"><span class="editor-title-label">Конструктор тура:</span><DropdownSelect class="scenario-select" :model-value="scenario.id" :options="launchOptions" label="Выберите сценарий" :disabled="editingLocked || !!interaction" compact @update:model-value="chooseScenario" /><button class="button create-scenario-button" aria-label="Создать тур" title="Создать тур" :disabled="editingLocked || !!interaction || project.scenarios.length >= 20" @click="addScenario"></button></div>
-      <span class="connection" :class="{ online: mainReady }">{{ mainReady ? 'Сайт подключен' : 'Подключаем сайт' }}</span>
-      <button v-if="!editingStep" class="button launch-settings-button" :disabled="editingLocked || !!interaction" @click="openLaunchSettings">Настройки запуска <span v-if="!launchReady" class="setup-badge">{{ launchReady ? '' : 'Проверить' }}</span></button>
-      <button v-if="cloud && !editingStep" class="button primary" :disabled="editingLocked || serverState.busy || !!interaction" @click="publishProject">Опубликовать</button>
-      <button v-if="playing || armed" class="button" @click="stopPreview">Остановить тур</button>
-      <button v-else class="button" :disabled="!mainReady || !steps.length || !!interaction || editingLocked" @click="previewEditedTour">{{ editingStep ? 'Предпросмотр тура' : 'Предпросмотр' }}</button>
+    <header class="editor-header">
+      <slot name="breadcrumbs" />
+      <div class="app-header">
+        <div v-if="editingStep" class="editor-breadcrumb">{{ scenario.name }} › {{ editingStep.isNew ? 'Новый шаг' : 'Шаг ' + (steps.findIndex(step => step.id === editingStep.id) + 1) }}</div>
+        <div v-else class="editor-title-controls"><span class="editor-title-label">Конструктор тура:</span><DropdownSelect class="scenario-select" :model-value="scenario.id" :options="launchOptions" label="Выберите сценарий" :disabled="editingLocked || !!interaction" compact @update:model-value="chooseScenario" /><button class="button create-scenario-button" aria-label="Создать тур" title="Создать тур" :disabled="editingLocked || !!interaction || project.scenarios.length >= 20" @click="addScenario"></button></div>
+        <span class="connection" :class="{ online: mainReady }">{{ mainReady ? 'Сайт подключен' : 'Подключаем сайт' }}</span>
+        <button v-if="!editingStep" class="button launch-settings-button" :disabled="editingLocked || !!interaction" @click="openLaunchSettings">Настройки запуска <span v-if="!launchReady" class="setup-badge">{{ launchReady ? '' : 'Проверить' }}</span></button>
+        <button v-if="cloud && !editingStep" class="button primary" :disabled="editingLocked || serverState.busy || !!interaction" @click="publishProject">Опубликовать</button>
+        <button v-if="playing || armed" class="button" @click="stopPreview">Остановить тур</button>
+        <button v-else class="button" :disabled="!mainReady || !steps.length || !!interaction || editingLocked" @click="previewEditedTour">{{ editingStep ? 'Предпросмотр тура' : 'Предпросмотр' }}</button>
+      </div>
     </header>
     <div v-if="notification" class="launch-notice" role="status" aria-live="polite">
       <button class="notice-close" aria-label="Закрыть уведомление" @click="clearNotification">×</button>
@@ -677,7 +680,7 @@ onBeforeUnmount(() => { disposed = true; persistence?.dispose(); window.removeEv
         </div>
       </section>
 
-      <div class="editor-sidebar" role="region" aria-label="Шаги и настройки тура">
+      <div class="editor-sidebar" :class="{ 'is-editing': editingStep }" role="region" aria-label="Шаги и настройки тура">
         <aside v-if="!editingStep" class="panel steps-panel">
           <div class="panel-title"><h2>Шаги тура</h2></div>
           <p v-if="!steps.length" class="empty-hint">Добавьте шаг. Он сразу появится здесь, а затем можно выбрать его цель на сайте.</p>

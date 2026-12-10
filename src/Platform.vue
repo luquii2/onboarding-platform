@@ -393,7 +393,7 @@ onBeforeUnmount(() => { disposed = true; routeTicket++; authTicket++; window.rem
 </script>
 
 <template>
-  <div class="platform-shell" :class="{ 'has-sidebar': showShell, 'sidebar-collapsed': showShell && sidebarCollapsed, 'auth-shell': mode === 'auth' }">
+  <div class="platform-shell" :class="{ 'has-sidebar': showShell, 'sidebar-collapsed': showShell && sidebarCollapsed, 'editor-open': mode === 'editor' && editorSite && !booting, 'auth-shell': mode === 'auth' }">
     <SidebarNav v-if="showShell" :active="activeNav" :open="sidebarOpen" :account-name="displayName" @navigate="navigate" @close="sidebarOpen = false" @connection="connectionOpen = !connectionOpen" @logout="signOut()" @logout-all="signOut(true)" />
     <header class="platform-header" :class="{ 'auth-header': mode === 'auth' || mode === 'session-error', 'editor-page-header': mode === 'editor' }">
       <button v-if="showShell" type="button" class="desktop-sidebar-toggle"
@@ -464,8 +464,25 @@ onBeforeUnmount(() => { disposed = true; routeTicket++; authTicket++; window.rem
 
     <MobileEditorNotice v-if="mode === 'editor'" :email="user?.email" @analytics="navigate('/analytics')" />
     <div v-if="editorSite && !booting" v-show="mode === 'editor'" class="cloud-editor">
-      <div class="editor-heading"><button class="text-button" @click="navigate('/tours')">← Туры</button><button class="text-button" @click="go('/sites')">← Мои сайты</button><span>{{ editorSite.name }}</span></div>
-      <TourEditor :key="editorSite.id + ':' + previousUserId" ref="editor" class="desktop-tour-editor" :site="editorSite" :initial-document="editorDocument" :api="api" @appearance="navigate('/appearance')" />
+      <TourEditor :key="editorSite.id + ':' + previousUserId" ref="editor" class="desktop-tour-editor"
+        :site="editorSite" :initial-document="editorDocument" :api="api" @appearance="navigate('/appearance')">
+        <template #breadcrumbs>
+          <nav class="editor-heading" aria-label="Хлебные крошки">
+            <button type="button" class="desktop-sidebar-toggle"
+              :aria-label="sidebarCollapsed ? 'Показать боковое меню' : 'Скрыть боковое меню'"
+              :title="sidebarCollapsed ? 'Показать боковое меню' : 'Скрыть боковое меню'"
+              :aria-expanded="!sidebarCollapsed" aria-controls="main-sidebar" @click="toggleDesktopSidebar">
+              <span aria-hidden="true">{{ sidebarCollapsed ? '›' : '‹' }}</span>
+            </button>
+            <button class="menu-toggle" aria-label="Открыть главное меню" :aria-expanded="sidebarOpen" @click="sidebarOpen = !sidebarOpen">☰</button>
+            <a href="#/sites" @click.prevent="go('/sites')">Мои сайты</a>
+            <span aria-hidden="true">›</span>
+            <a :href="'#/tours?site=' + encodeURIComponent(editorSite.id)" @click.prevent="navigate('/tours')">Туры</a>
+            <span aria-hidden="true">›</span>
+            <span aria-current="page">{{ editorSite.name }}</span>
+          </nav>
+        </template>
+      </TourEditor>
     </div>
 
     <dialog ref="siteDialog" class="platform-dialog" aria-labelledby="add-site-title" @cancel="siteSaving && $event.preventDefault()" @click="closeOnBackdrop($event, siteDialog, siteSaving)">
