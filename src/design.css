@@ -398,10 +398,30 @@ h3 { font-size: 14px; font-weight: 700; }
 .app-header > .button:not(.primary) { order: 2; min-width: 130px; }
 .app-header .editor-title-controls { display: flex; flex: 1; min-width: 0; align-items: center; gap: 12px; }
 .editor-title-label { flex-shrink: 0; font-size: 14px; font-weight: 500; line-height: 20px; color: var(--muted); }
-.app-header .scenario-select { flex: 0 1 340px; min-width: 0; max-width: 340px; margin: 0; }
-.app-header .scenario-select select { width: 100%; min-height: 36px; margin: 0; padding: 2px 22px 2px 0; border: 0; border-radius: 0; background: transparent; font-size: clamp(16px, 1.65vw, 24px); font-weight: 700; line-height: 30px; text-overflow: ellipsis; }
-.app-header .create-scenario-button { display: grid; place-items: center; flex: 0 0 32px; width: 32px; min-height: 32px; padding: 0; border: 0; background: transparent; color: var(--primary); font-size: 0; }
-.create-scenario-button::after { content: '+'; font-size: 24px; font-weight: 400; }
+.app-header .scenario-select { flex: 0 1 auto; min-width: 0; max-width: 220px; margin: 0; }
+.app-header .create-scenario-button {
+  display: grid;
+  place-items: center;
+  flex: 0 0 36px;
+  width: 36px;
+  height: 36px;
+  min-height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--primary);
+}
+.app-header .create-scenario-button:hover:not(:disabled),
+.app-header .create-scenario-button:focus-visible { background: var(--primary-light); }
+.create-scenario-button::before {
+  content: '';
+  width: 16px;
+  height: 16px;
+  background:
+    linear-gradient(currentColor, currentColor) center / 100% 2px no-repeat,
+    linear-gradient(currentColor, currentColor) center / 2px 100% no-repeat;
+}
 .workspace { order: 0; }
 .cloud-save-panel { order: 3; margin: 16px 0 0; }
 .app-shell > .status-bar { display: none; }
@@ -416,8 +436,8 @@ h3 { font-size: 14px; font-weight: 700; }
 @media (max-width: 900px) { .platform-shell.has-sidebar { padding-left: 0; } .sidebar { transform: translateX(-100%); transition: transform .18s; } .sidebar.is-open { transform: translateX(0); } .sidebar-backdrop { display: block; position: fixed; inset: 0; z-index: 85; border: 0; background: #0f172a66; } .sidebar-close { display: block; position: absolute; right: 14px; top: 18px; color: #c7d2fe; background: transparent; border: 0; font-size: 24px; } .menu-toggle { display: block; border: 0; padding: 0; background: transparent; color: var(--ink); font-size: 20px; } .platform-header { min-height: 56px; padding: 12px 16px; gap: 16px; } .platform-header .page-title { font-size: 18px; } .platform-header .button.primary { min-width: 0; font-size: 12px; padding: 7px 12px; min-height: 36px; } .platform-content, .page-view { padding: 16px; } .auth-layout { grid-template-columns: minmax(0, 1fr); } .auth-story { min-height: 0; padding: 32px 28px; } .auth-brand { font-size: 20px; } .auth-pitch { margin-top: 36px; } .auth-story h1 { font-size: 30px; line-height: 39px; } .auth-pitch > p { margin-top: 18px; } .auth-illustration { display: none; } .auth-card { margin: 32px 0; max-width: calc(100% - 32px); padding: 0; } .auth-header { top: 32px; right: 20px; padding: 0; min-height: 0; } .auth-header .text-button { color: #c7d2fe; font-size: 11px; } .appearance-grid { grid-template-columns: minmax(0, 1fr); } .theme-preview-panel { min-height: 600px; } .workspace { grid-template-columns: minmax(0, 1fr) 320px; gap: 16px; } .tour-table { min-width: 860px; } .site-grid { gap: 16px; } .sites-heading { margin: 0 0 16px; } }
 @media (max-width: 700px) { .desktop-tour-editor, .cloud-editor .editor-heading { display: none; } .mobile-editor-notice { display: flex; min-height: calc(100vh - 56px); flex-direction: column; align-items: center; text-align: center; padding: 144px 16px 40px; } .mobile-editor-notice h2 { font-size: 20px; line-height: 25px; margin: 0 0 20px; } .mobile-editor-notice p { max-width: 300px; margin: 0 0 40px; color: var(--muted); font-size: 14px; line-height: 20px; } .mobile-editor-notice .button { min-height: 48px; margin-bottom: 12px; } .metrics-grid { grid-template-columns: minmax(0, 1fr); gap: 8px; margin-bottom: 12px; } .metric { display: flex; align-items: center; justify-content: space-between; padding: 16px; min-height: 60px; } .metric > strong { font-size: 24px; line-height: 29px; margin: 0; } .analytics-charts { gap: 16px; margin-bottom: 16px; } .analytics-charts .panel { min-height: 180px; padding: 16px; } .analytics-charts h2, .analytics-tours h2 { font-size: 14px; } .chart-empty { min-height: 160px; } .chart-plot svg { max-height: 140px; } .chart-labels { font-size: 10px; } .analytics-tours { overflow: auto; padding: 16px; } .analytics-tours table { min-width: 600px; } .funnel-bars { gap: 8px; padding-top: 20px; } .funnel-bars > div { min-height: 28px; padding: 7px 10px; font-size: 12px; } .view-filters { gap: 10px; margin-bottom: 16px; } .analytics-view .view-filters > select { flex: 1; min-width: 0; width: 44%; font-size: 12px; } .tours-view .view-filters > select { min-width: 0; width: 100%; } .filter-tabs { width: 100%; gap: 6px; } .filter-tabs button { font-size: 12px; padding: 9px 12px; } .site-grid { grid-template-columns: minmax(0, 1fr); } .site-card { min-height: 208px; } .empty-sites, .empty-page { min-height: calc(100vh - 140px); padding-top: 40px; } .empty-sites h2 { font-size: 22px; } .appearance-form { padding: 16px; } .appearance-form legend, .theme-field { font-size: 16px; } .theme-preview-panel { padding: 16px; min-height: 550px; } .theme-preview-panel .segmented button { padding-left: 10px; padding-right: 10px; } .theme-tooltip { left: 0; top: 160px; width: 100%; max-width: 100%; } .theme-demo .demo-banner { width: 42%; } .theme-target { left: 48%; } .platform-dialog { padding: 22px; } .platform-dialog h2 { font-size: 20px; } .api-settings { margin: 16px; } .sidebar-footer { padding-bottom: 32px; } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition-duration: .01ms !important; animation-duration: .01ms !important; scroll-behavior: auto !important; } }
-@media (max-width: 1250px) { .app-header .scenario-select select { font-size: 16px; } .app-header .button:not(.create-scenario-button) { font-size: 12px; padding: 8px 12px; } }
-@media (max-width: 900px) { .app-header { left: 52px; right: 16px; top: 8px; } .app-shell { padding: 16px; } .editor-title-label { display: none; } .app-header .scenario-select select { font-size: 16px; } }
+@media (max-width: 1250px) { .app-header .button:not(.create-scenario-button) { font-size: 12px; padding: 8px 12px; } }
+@media (max-width: 900px) { .app-header { left: 52px; right: 16px; top: 8px; } .app-shell { padding: 16px; } .editor-title-label { display: none; } }
 @media (max-width: 700px) { .editor-page-header .page-title { position: static; width: auto; height: auto; clip: auto; } .app-header { display: none; } }
 .empty-view-icon { display: grid; place-items: center; width: 64px; height: 64px; border-radius: 50%; background: var(--primary-light); }
 .empty-view-icon img { filter: brightness(.62) saturate(4); }
@@ -515,7 +535,6 @@ h3 { font-size: 14px; font-weight: 700; }
   background: var(--primary-light);
   color: var(--primary);
 }
-.app-header .create-scenario-button::after { line-height: 1; }
 @media (max-width: 1150px) {
   .app-header .editor-title-label { display: none; }
   .app-header > .button.launch-settings-button { min-width: 0; }
