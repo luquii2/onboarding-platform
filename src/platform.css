@@ -66,11 +66,6 @@
 .script-output { font: 11px/1.7 ui-monospace, monospace !important; }
 .editor-heading, .demo-heading { display: flex; flex-wrap: wrap; gap: 18px; padding: 18px 24px 0; max-width: 1680px; margin: 0 auto; align-items: center; font-size: 12px; color: #8690a6; }
 .editor-heading > span { flex: 1; }
-.cloud-save-panel { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; padding: 14px 16px; margin-bottom: 18px; }
-.cloud-save-panel .save-copy { flex: 1; min-width: 180px; }
-.cloud-save-panel strong { display: block; font-size: 12px; }
-.cloud-save-panel p { margin: 4px 0 0; font-size: 11px; color: #8d96a8; }
-.cloud-save-panel .form-error { flex-basis: 100%; margin: 0; }
 @media (max-width: 800px) { .auth-layout { grid-template-columns: minmax(0, 1fr); gap: 32px; padding: 38px 20px; max-width: 530px; } .auth-story h1 { font-size: 30px; } .auth-story br { display: none; } .auth-story .story-flow { margin: 18px 0; } .api-settings { margin: 16px; } .api-settings form { grid-template-columns: minmax(0, 1fr); gap: 0; } }
 @media (max-width: 500px) { .platform-header { padding: 16px; } .platform-content { padding: 30px 16px; } .platform-nav { gap: 10px; } .account-name { display: none; } .auth-card { padding: 22px; } .sites-heading .inline-actions { width: 100%; } .platform-dialog { padding: 20px; } }
 

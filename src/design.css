@@ -309,9 +309,6 @@ h3 { font-size: 14px; font-weight: 700; }
 .versions-section { margin-top: 18px; padding-top: 16px; border-color: var(--border); }
 .versions-section > summary { color: var(--muted); font-size: 12px; }
 .version-card { padding: 10px; }
-.cloud-save-panel { border-radius: 8px; padding: 12px 16px; gap: 12px; margin-bottom: 16px; }
-.cloud-save-panel .button { font-size: 12px; min-height: 36px; padding: 7px 12px; }
-.cloud-save-panel p, .cloud-save-panel strong { font-size: 12px; }
 .status-bar { padding: 10px 14px; border-color: #c7d2fe; border-radius: 8px; background: var(--primary-light); color: #3730a3; font-size: 12px; margin-bottom: 16px; }
 .launch-notice { border-left-color: var(--primary); }
 .mobile-editor-notice { display: none; }
@@ -423,12 +420,9 @@ h3 { font-size: 14px; font-weight: 700; }
     linear-gradient(currentColor, currentColor) center / 2px 100% no-repeat;
 }
 .workspace { order: 0; }
-.cloud-save-panel { order: 3; margin: 16px 0 0; }
 .app-shell > .status-bar { display: none; }
-.preview-footer { flex: 0 0 auto; padding: 8px 12px; border-top: 1px solid var(--border); background: #f8fafc; }
 .preview-surface { min-height: 0; }
 .preview-caption { margin: 0; padding: 0; font-size: 10px; line-height: 14px; overflow-wrap: anywhere; }
-.editor-status { margin: 3px 0 0; color: var(--muted); font-size: 12px; line-height: 18px; overflow-wrap: anywhere; }
 .preview-toolbar .device-switch { order: 2; margin-left: auto; }
 .preview-toolbar a { order: 0; margin-right: auto; }
 @media (min-width: 1300px) { .site-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } .workspace { grid-template-columns: minmax(0, 720fr) minmax(0, 408fr); } .auth-story { padding: 80px 48px 40px 80px; } .auth-story h1 { font-size: 40px; } .auth-pitch { margin-top: 168px; } }
@@ -474,8 +468,6 @@ h3 { font-size: 14px; font-weight: 700; }
 .editor-step-actions { justify-content: space-between; padding: 0; margin: 10px 0; }
 .editor-step-actions button { padding: 8px 10px; color: var(--primary); border: 1px solid var(--border); border-radius: 6px; background: #fff; }
 .editor-step-actions button:disabled { opacity: .5; }
-.preview-footer { padding: 6px 12px; }
-.preview-footer .editor-status { margin: 0; }
 @media (max-width: 900px) { .launch-dialog .launch-methods { grid-template-columns: minmax(0, 1fr); } .launch-dialog .offer-settings { grid-template-columns: minmax(0, 1fr); gap: 0; } }
 @media (max-width: 700px) { .launch-dialog-actions { align-items: stretch; flex-direction: column; } .launch-dialog-actions .hint { margin: 0; } }
 

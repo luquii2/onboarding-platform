@@ -17,7 +17,6 @@ const serverState = ref({ state: 'saved', error: '', revision: props.initialDocu
 const publishing = ref(false)
 let publishAttempt = null
 const editingLocked = computed(() => playing.value || serverState.value.state === 'loading' || publishing.value)
-const saveLabel = computed(() => ({ saved: 'Сохранено на сервере', unsaved: 'Есть несохранённые изменения', saving: 'Сохраняем на сервере…', loading: 'Загружаем с сервера…', conflict: 'Конфликт версий', error: 'Не удалось сохранить' })[serverState.value.state])
 let persistence
 const mainFrame = ref(null), desktopValidator = ref(null), mobileValidator = ref(null)
 const mainReady = ref(false), frameUrl = ref(SITE), frameEpoch = ref(0), currentPage = ref(SITE)
@@ -56,7 +55,7 @@ const launchMethods = [
   { type: 'click', label: 'Запускать по клику на элемент', hint: 'Тур начнётся, когда посетитель нажмёт на выбранный элемент сайта.' },
   { type: 'manual', label: 'Только вручную', hint: 'Тур запускается из кода вашего сайта.' },
 ]
-const status = ref('Подключаем сайт…'), events = ref([]), interaction = ref(null), playback = ref(null), launchSession = ref(null)
+const interaction = ref(null), playback = ref(null), launchSession = ref(null)
 const playing = computed(() => !!playback.value)
 const armed = computed(() => !!launchSession.value)
 const launchDialog = ref(null), settingsAttempted = ref(false), settingsMessage = ref(''), notification = ref(null)
@@ -100,7 +99,7 @@ const waitingMessage = computed(() => {
 try {
   project.value = cloud ? normalizeServerProject(props.initialDocument.project) : readProject(JSON.parse(localStorage.getItem(STORAGE) || 'null'), SITE)
   selectedId.value = steps.value.find(step => step.pageUrl === SITE)?.id ?? null
-} catch { status.value = 'Черновик не удалось прочитать. Можно создать новый.' }
+} catch { notify('Не удалось прочитать черновик', 'Можно создать новый тур.') }
 
 function normalizeServerProject(value) { return readProject({ ...value, siteId: props.site.id }, SITE) }
 if (cloud) {
@@ -108,7 +107,11 @@ if (cloud) {
     api: props.api, siteId: props.site.id,
     initialDocument: { ...props.initialDocument, project: project.value },
     normalize: normalizeServerProject,
-    onState: value => { serverState.value = value },
+    onState: value => {
+      const previousError = serverState.value.error
+      serverState.value = value
+      if (value.error && value.error !== previousError) notify('Не удалось сохранить изменения', value.error)
+    },
     onReplace: value => { project.value = value },
   })
 }
@@ -116,33 +119,18 @@ if (cloud) {
 watch(project, () => {
   if (cloud) { persistence.update(project.value); return }
   try { localStorage.setItem(STORAGE, JSON.stringify(project.value)) }
-  catch { status.value = 'Браузер не разрешил сохранить черновик.' }
+  catch { notify('Не удалось сохранить черновик', 'Браузер запретил сохранение.') }
 }, { deep: true, immediate: true })
 
 async function saveToServer() {
-  try { await persistence.save(); status.value = 'Проект сохранён на сервере. Ревизия ' + serverState.value.revision + '.'; return true }
-  catch (error) { status.value = error.message; return false }
-}
-async function reloadFromServer() {
-  if (persistence.isDirty() && !confirm('Загрузить проект с сервера и заменить несохранённые изменения? Перед этим можно скачать копию черновика.')) return
-  resetPlayback(); disableTriggers(); interaction.value = null; sequence++; selectedId.value = null; resetSettingsPanel()
-  try {
-    await persistence.reload(); await nextTick()
-    selectedId.value = steps.value.find(step => step.pageUrl === currentPage.value)?.id ?? null
-    await previewSelectedStep()
-    status.value = 'Проект загружен с сервера. Ревизия ' + serverState.value.revision + '.'
-  } catch (error) { status.value = error.message }
+  try { await persistence.save(); return true }
+  catch (error) { notify('Не удалось выполнить действие', error.message); return false }
 }
 async function mayLeave() {
-  if (publishing.value) { status.value = 'Дождитесь завершения публикации.'; return false }
+  if (publishing.value) { notify('Публикация продолжается', 'Дождитесь её завершения.'); return false }
   if (!cloud || !persistence.isDirty() && !serverState.value.busy) return true
   if (await saveToServer()) return true
   return confirm('Не удалось сохранить проект на сервере. Выйти из редактора и потерять несохранённые изменения?')
-}
-function downloadDraft() {
-  const url = URL.createObjectURL(new Blob([JSON.stringify(project.value, null, 2)], { type: 'application/json' }))
-  const link = document.createElement('a'); link.href = url; link.download = 'onboarding-project.json'; link.click()
-  setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
 async function publishProject() {
   if (publishing.value) return
@@ -159,9 +147,9 @@ async function publishProject() {
     if (live.schema !== 1 || live.siteId !== props.site.id || live.version !== result.version || live.origin && live.origin !== new URL(SITE).origin || runtimeSignature(live, SITE) !== runtimeSignature(expected, SITE)) throw new Error('Опубликованный тур не совпадает с отправленным. Проверьте сохранение публикации и публичный endpoint на бэкенде.')
     if (disposed) return
     publishAttempt = null
-    status.value = 'Сценарии опубликованы. Версия ' + live.version + ' доступна виджету с сервера.'
+
     notify('Сценарии опубликованы', 'Версия ' + live.version + ' доступна виджету по адресу API.')
-  } catch (error) { if (!disposed) status.value = error.message }
+  } catch (error) { if (!disposed) notify('Не удалось выполнить действие', error.message) }
   finally { if (!disposed) publishing.value = false }
 }
 function beforeUnload(event) { if (cloud && (persistence.isDirty() || publishing.value)) { event.preventDefault(); event.returnValue = '' } }
@@ -170,7 +158,7 @@ defineExpose({ mayLeave })
 watch(() => project.value.scenarios, () => {
   if (armed.value && !playing.value && JSON.stringify(scenario.value) !== JSON.stringify(launchSession.value.scenario)) {
     disableTriggers()
-    status.value = 'Настройки изменились. Нажмите «Запустить тур» снова, чтобы применить их.'
+
   }
 }, { deep: true })
 
@@ -213,7 +201,7 @@ function resetSettingsPanel() { settingsAttempted.value = false; settingsMessage
 async function showSettingsError(message) {
   settingsAttempted.value = true; settingsMessage.value = message
   if (!launchDialog.value?.open) launchDialog.value?.showModal()
-  status.value = message
+
   await nextTick()
   launchDialog.value?.querySelector('[aria-invalid="true"]')?.focus()
 }
@@ -296,23 +284,23 @@ async function previewSelectedStep() {
       })),
     })
     if (token !== highlightVersion || selectedId.value !== step.id || interaction.value || playing.value || armed.value) return
-    status.value = result?.ok ? 'Предпросмотр выбранного шага.' : result?.message || 'Не удалось показать шаг. Повторите выбор.'
-  } catch (error) { if (token === highlightVersion) status.value = error.message }
+    if (!result?.ok) notify('Предпросмотр недоступен', result?.message || 'Повторите выбор шага.')
+  } catch (error) { if (token === highlightVersion) notify('Не удалось выполнить действие', error.message) }
 }
 
 function onMainLoading() {
   mainReady.value = false; runRequest++
-  if (playback.value) status.value = 'Подключаем страницу шага ' + (playback.value.index + 1) + '…'
-  else if (armed.value) status.value = 'Тур запущен. Ждём загрузки страницы сайта…'
+
+
   if (interaction.value && !navigationIntent) {
     interaction.value = null; sequence++
-    status.value = 'Страница изменилась. Шаг сохранен; выбор элемента можно повторить.'
+
   }
 }
 
 function onMainReady(info) {
   let url
-  try { url = canonicalUrl(info.url, SITE) } catch { status.value = 'Сайт перешел на неподдерживаемый адрес.'; return }
+  try { url = canonicalUrl(info.url, SITE) } catch { notify('Страница недоступна', 'Сайт перешёл на неподдерживаемый адрес.'); return }
   currentPage.value = url
   rememberPage(url, info.title)
   navigationIntent = ''
@@ -325,16 +313,16 @@ function onMainReady(info) {
   if (selected.value && selected.value.pageUrl !== url) selectedId.value = null
   if (armed.value) { syncTriggers(); return }
   if (editingStep.value?.isNew && selected.value && isDraft(selected.value)) {
-    status.value = 'Откройте нужную страницу сайта и нажмите «Выбрать элемент».'
+
     return
   }
-  if (!interaction.value) { status.value = 'Сайт подключен. Выберите шаг или добавьте новый.'; previewSelectedStep() }
+  if (!interaction.value) previewSelectedStep()
 }
 
 function onMainOffline(info) {
   mainReady.value = false
   if (playback.value) failPlayback(info.message)
-  else { disableTriggers(); status.value = info.message }
+  else { disableTriggers(); notify('Сайт недоступен', info.message) }
 }
 
 async function selectStep(step) {
@@ -343,7 +331,7 @@ async function selectStep(step) {
   selectedId.value = step.id
   if (mainReady.value) mainFrame.value.request('cancel').catch(() => {})
   try { await ensurePage(step); if (token === sequence) await previewSelectedStep() }
-  catch (error) { if (token === sequence) status.value = error.message }
+  catch (error) { if (token === sequence) notify('Не удалось выполнить действие', error.message) }
 }
 
 function addStep() {
@@ -355,7 +343,7 @@ function addStep() {
   highlightVersion++
   if (armed.value) disableTriggers()
   else mainFrame.value?.request('cancel').catch(() => {})
-  status.value = 'Откройте нужную страницу сайта и нажмите «Выбрать элемент».'
+
 }
 
 function openStepEditor(step, isNew = false) {
@@ -390,7 +378,7 @@ function previewEditedTour() {
 async function beginPick(step, kind, actions = []) {
   const token = ++sequence, task = { id: crypto.randomUUID(), stepId: step.id, device: kind, phase: 'pick', actions }
   highlightVersion++; interaction.value = task; resetPlayback(); disableTriggers(); device.value = kind
-  status.value = 'Нажмите на конечный элемент внутри сайта. Шаг уже добавлен.'
+
   try {
     if (isDraft(step)) await waitForMain()
     else await ensurePage(step)
@@ -398,7 +386,7 @@ async function beginPick(step, kind, actions = []) {
     if (token !== sequence || interaction.value?.id !== task.id) return
     await mainFrame.value.request('pick-start', { taskId: task.id })
   } catch (error) {
-    if (token === sequence) { interaction.value = null; status.value = error.message }
+    if (token === sequence) { interaction.value = null; notify('Не удалось выполнить действие', error.message) }
   }
 }
 
@@ -407,13 +395,13 @@ async function configureVariant(kind) {
   if (!step) return
   const token = ++sequence, task = { id: crypto.randomUUID(), stepId: step.id, device: kind, phase: 'record', actions: [] }
   highlightVersion++; interaction.value = task; resetPlayback(); disableTriggers(); device.value = kind
-  status.value = 'Откройте нужное меню, список или вкладку. Затем нажмите «Выбрать конечный элемент».'
+
   try {
     await ensurePage(step); await nextTick()
     if (token !== sequence || interaction.value?.id !== task.id) return
     await mainFrame.value.request('record-start', { taskId: task.id })
   } catch (error) {
-    if (token === sequence) { interaction.value = null; status.value = error.message }
+    if (token === sequence) { interaction.value = null; notify('Не удалось выполнить действие', error.message) }
   }
 }
 
@@ -425,16 +413,15 @@ async function chooseFinalTarget() {
     if (interaction.value?.id !== task.id) return
     task.actions = normalizeActions(result.actions)
     task.phase = 'pick'
-    status.value = 'Теперь нажмите на конечный элемент сайта.'
+
     await mainFrame.value.request('pick-start', { taskId: task.id })
-  } catch (error) { if (interaction.value?.id === task.id) status.value = error.message }
+  } catch (error) { if (interaction.value?.id === task.id) notify('Не удалось выполнить действие', error.message) }
 }
 
 async function cancelInteraction() {
-  const kind = interaction.value?.kind
   sequence++; highlightVersion++; interaction.value = null
   if (mainReady.value) await mainFrame.value.request('cancel').catch(() => {})
-  status.value = kind === 'trigger' ? 'Выбор элемента запуска отменён.' : selected.value && isDraft(selected.value) ? 'Выбор отменен. Черновик шага остался в списке.' : 'Настройка отменена. Сохраненные настройки не изменились.'
+
 }
 
 function onWidgetEvent(message) {
@@ -444,7 +431,7 @@ function onWidgetEvent(message) {
     if (message.action === 'close') {
       highlightVersion++
       mainFrame.value.request('cancel').catch(() => {})
-      status.value = 'Предпросмотр шага закрыт.'
+
     } else if (!editingStep.value && ['next', 'back'].includes(message.action)) {
       const index = steps.value.indexOf(selected.value) + (message.action === 'next' ? 1 : -1)
       if (steps.value[index]) selectStep(steps.value[index])
@@ -461,8 +448,8 @@ function onWidgetEvent(message) {
         target.trigger.pageUrl = canonicalUrl(message.pageUrl, SITE)
         target.trigger.pageScope = 'page'
         interaction.value = null; sequence++
-        status.value = 'Элемент запуска выбран. Настройки сохраняются автоматически.'
-      } catch (error) { status.value = error.message }
+
+      } catch (error) { notify('Не удалось выполнить действие', error.message) }
       return
     }
     const step = steps.value.find(item => item.id === task.stepId)
@@ -471,17 +458,17 @@ function onWidgetEvent(message) {
       step.pageUrl = canonicalUrl(message.pageUrl, SITE)
       applyTarget(step, task.device, message, task.actions)
       selectedId.value = step.id; interaction.value = null; sequence++
-      status.value = 'Цель сохранена. Проверяем компьютерную и мобильную версии.'
+
       previewSelectedStep()
-    } catch (error) { status.value = error.message }
+    } catch (error) { notify('Не удалось выполнить действие', error.message) }
   } else if (message.name === 'action-recorded' && task?.phase === 'record' && message.taskId === task.id) {
     task.actions = normalizeActions(message.actions)
   } else if (['pick-cancelled', 'pick-error'].includes(message.name) && task && message.taskId === task.id) {
     interaction.value = null; sequence++
-    status.value = message.message || (task.kind === 'trigger' ? 'Выбор элемента запуска отменён.' : 'Выбор отменен. Шаг остался в списке.')
-  } else if (message.name === 'record-note' && task && message.taskId === task.id) status.value = message.message
+    if (message.name === 'pick-error') notify('Не удалось выбрать элемент', message.message)
+  } else if (message.name === 'record-note' && task && message.taskId === task.id) notify('Выбор элемента', message.message)
   else if (message.name === 'trigger_dismissed' && armed.value && !playing.value && Array.isArray(message.scenarioIds) && message.scenarioIds.includes(launchSession.value.scenario.id)) {
-    disableTriggers(); status.value = 'Приглашение закрыто. Нажмите «Запустить тур», чтобы показать его снова.'
+    disableTriggers()
   } else if (message.name === 'scenario_triggered' && armed.value && !playing.value && message.scenarioId === launchSession.value.scenario.id) {
     clearNotification(); preview(launchSession.value.scenario)
   } else if (playback.value && message.runId === playback.value.id) {
@@ -491,13 +478,12 @@ function onWidgetEvent(message) {
     if (Array.isArray(message.completed)) run.completed = [...new Set([...run.completed, ...message.completed.filter(id => run.steps.some(item => item.id === id))])]
     selectedId.value = step.id
     if (message.name === 'tour_progress') return
-    recordEvent(message, run)
     if (message.name === 'tour_navigate') { showPlayback(run); return }
-    if (message.name === 'step_shown') status.value = run.scenarioName + ' · шаг ' + (run.index + 1) + ' из ' + run.steps.length + '.'
+
     if (['tour_completed', 'tour_skipped', 'tour_stopped', 'tour_error'].includes(message.name)) {
       playback.value = null; runRequest++
       disableTriggers()
-      status.value = message.name === 'tour_error' ? 'Нужно настроить шаг: ' + message.message : 'Предпросмотр завершен.'
+      if (message.name === 'tour_error') notify('Нужно настроить шаг', message.message)
     }
   }
 }
@@ -518,21 +504,12 @@ function deleteStep(id) {
   }
 }
 
-function recordEvent(message, run) {
-  const id = message.eventId || crypto.randomUUID()
-  if (events.value.some(event => event.id === id)) return
-  events.value.unshift({ id, name: message.name, scenarioName: run.scenarioName, runId: run.id, time: new Date().toLocaleTimeString(), index: message.index ?? run.index })
-  events.value = events.value.slice(0, 200)
-}
-
 function resetPlayback() {
-  if (playback.value) recordEvent({ name: 'tour_stopped' }, playback.value)
   playback.value = null; runRequest++
 }
 
 function failPlayback(message) {
-  if (playback.value) recordEvent({ name: 'tour_error' }, playback.value)
-  playback.value = null; runRequest++; disableTriggers(); status.value = message
+  playback.value = null; runRequest++; disableTriggers(); notify('Предпросмотр остановлен', message)
   if (mainReady.value) mainFrame.value.request('cancel').catch(() => {})
 }
 
@@ -541,7 +518,7 @@ async function showPlayback(run) {
   const step = run.steps[run.index]
   selectedId.value = step.id
   if (currentPage.value !== step.pageUrl) {
-    status.value = 'Открываем страницу шага ' + (run.index + 1) + ' из ' + run.steps.length + '…'
+
     navigationIntent = step.pageUrl; mainReady.value = false; frameUrl.value = step.pageUrl; frameEpoch.value++
     return
   }
@@ -564,7 +541,7 @@ async function preview(target = scenario.value) {
     await nextTick()
     await showPlayback(playback.value)
   } catch (error) {
-    status.value = error.message
+    notify('Не удалось выполнить действие', error.message)
     if (!launchReady.value) showSettingsError(error.message)
   }
 }
@@ -572,7 +549,7 @@ async function preview(target = scenario.value) {
 async function stopPreview() {
   resetPlayback(); disableTriggers()
   if (mainReady.value) await mainFrame.value.request('cancel').catch(() => {})
-  status.value = 'Сценарий остановлен.'
+
 }
 
 function addScenario() {
@@ -581,7 +558,7 @@ function addScenario() {
   resetSettingsPanel(); selectedId.value = null
   const item = createScenario('Сценарий ' + (project.value.scenarios.length + 1))
   project.value.scenarios.push(item); project.value.activeScenarioId = item.id
-  status.value = 'Добавьте шаги нового тура. Приглашение уже настроено.'
+
 }
 
 async function chooseScenario(id) {
@@ -604,8 +581,8 @@ async function pickTrigger() {
   disableTriggers(); highlightVersion++
   const task = { id: crypto.randomUUID(), kind: 'trigger', scenarioId: scenario.value.id, phase: 'pick', actions: [] }
   interaction.value = task
-  try { await mainFrame.value.request('pick-start', { taskId: task.id }); status.value = 'Нажмите на элемент сайта, который должен запускать этот сценарий.' }
-  catch (error) { interaction.value = null; status.value = error.message }
+  try { await mainFrame.value.request('pick-start', { taskId: task.id }) }
+  catch (error) { interaction.value = null; notify('Не удалось выполнить действие', error.message) }
 }
 
 function disableTriggers() {
@@ -623,12 +600,12 @@ async function syncTriggers(resetOffers = false) {
     if (ticket !== triggerRequest || launchSession.value !== session) return
     if (!result?.ok) throw new Error(result?.message || 'Не удалось настроить триггеры. Проверьте выбранные элементы.')
     if (!playing.value) {
-      status.value = 'Тур запущен. ' + waitingMessage.value
+
       if (notification.value?.title === 'Тур запущен') notification.value.text = waitingMessage.value
     }
     return true
   } catch (error) {
-    if (ticket === triggerRequest && launchSession.value === session && mainReady.value) { disableTriggers(); status.value = error.message }
+    if (ticket === triggerRequest && launchSession.value === session && mainReady.value) { disableTriggers(); notify('Не удалось выполнить действие', error.message) }
     return false
   }
 }
@@ -643,7 +620,7 @@ async function startTour() {
     launchSession.value = { scenario: snapshot, config }
     notify('Тур запущен', waitingMessage.value)
     await syncTriggers(true)
-  } catch (error) { disableTriggers(); status.value = error.message }
+  } catch (error) { disableTriggers(); notify('Не удалось выполнить действие', error.message) }
 }
 
 watch(device, async () => { await nextTick(); if (!interaction.value && !playing.value) previewSelectedStep() })
@@ -662,14 +639,6 @@ onBeforeUnmount(() => { disposed = true; persistence?.dispose(); window.removeEv
       <button v-if="playing || armed" class="button" @click="stopPreview">Остановить тур</button>
       <button v-else class="button" :disabled="!mainReady || !steps.length || !!interaction || editingLocked" @click="previewEditedTour">{{ editingStep ? 'Предпросмотр тура' : 'Предпросмотр' }}</button>
     </header>
-    <p class="status-bar" :role="notification ? undefined : 'status'">{{ status }}</p>
-    <section v-if="cloud" class="cloud-save-panel panel" aria-label="Сохранение проекта на сервере">
-      <div class="save-copy"><strong role="status">{{ saveLabel }}</strong><p>Ревизия {{ serverState.revision }} · автосохранение после изменений</p></div>
-      <button class="button primary" :disabled="editingLocked || serverState.busy || !serverState.dirty || serverState.state === 'conflict'" @click="saveToServer">Сохранить на сервере</button>
-      <button class="button" :disabled="editingLocked || serverState.busy || !!interaction" @click="reloadFromServer">Загрузить с сервера</button>
-      <button class="button subtle" @click="downloadDraft">Скачать черновик</button>
-      <p v-if="serverState.error" class="form-error" role="alert">{{ serverState.error }}</p>
-    </section>
     <div v-if="notification" class="launch-notice" role="status" aria-live="polite">
       <button class="notice-close" aria-label="Закрыть уведомление" @click="clearNotification">×</button>
       <strong>{{ notification.title }}</strong><p>{{ notification.text }}</p>
@@ -706,7 +675,6 @@ onBeforeUnmount(() => { disposed = true; persistence?.dispose(); window.removeEv
           <PreviewFrame :key="frameEpoch" ref="mainFrame" :url="frameUrl" :width="viewport.width" :height="viewport.height" fit-height
             @loading="onMainLoading" @ready="onMainReady" @disconnected="onMainOffline" @message="onWidgetEvent" />
         </div>
-        <div class="preview-footer"><p class="editor-status" role="status">{{ status }}</p></div>
       </section>
 
       <div class="editor-sidebar" role="region" aria-label="Шаги и настройки тура">
@@ -724,6 +692,7 @@ onBeforeUnmount(() => { disposed = true; persistence?.dispose(); window.removeEv
         <aside class="panel inspector">
           <template v-if="editingStep && selected">
             <div class="panel-title"><h2>{{ editingStep.isNew ? 'Новый шаг' : 'Редактирование шага' }}</h2><span class="hint">{{ steps.indexOf(selected) + 1 }} из {{ steps.length }}</span></div>
+            <p v-if="editingStep.isNew && isDraft(selected) && !interaction" class="hint">Откройте нужную страницу сайта, затем нажмите «Выбрать элемент».</p>
             <div class="field step-target-field">Элемент на странице
               <button class="button full-width" type="button" :disabled="!mainReady || editingLocked || !!interaction" @click="beginPick(selected, device)">{{ isDraft(selected) ? 'Выбрать элемент' : 'Выбрать другой элемент' }}</button>
             </div>
@@ -757,7 +726,6 @@ onBeforeUnmount(() => { disposed = true; persistence?.dispose(); window.removeEv
             <button class="button full-width" :disabled="editingLocked || !!interaction" @click="openStepEditor(selected)">Редактировать</button>
           </template>
           <div v-else-if="!editingStep" class="empty-inspector"><h2>Выберите шаг</h2><p>Здесь появятся текст подсказки и результаты проверки обеих версий сайта.</p></div>
-          <details v-if="!editingStep" class="events-details"><summary>События предпросмотра</summary><ul><li v-for="event in events" :key="event.id">{{ event.time }} · {{ event.scenarioName }} · {{ event.name }}</li></ul></details>
         </aside>
       </div>
     </div>
