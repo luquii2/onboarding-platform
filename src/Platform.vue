@@ -75,6 +75,16 @@ function statusLabel(status) { return ({ connected: 'Виджет установ
 function safeSiteUrl(value) {
   try { const url = new URL(value); return ['http:', 'https:'].includes(url.protocol) && !url.username && !url.password ? url.href : undefined } catch { return undefined }
 }
+function closeMenusOutside(event) {
+  const active = event.target.closest?.('.row-menu')
+  document.querySelectorAll('.row-menu[open]').forEach(menu => { if (menu !== active) menu.open = false })
+}
+function closeOnBackdrop(event, dialog, busy = false) {
+  if (busy) return
+  const rect = dialog.getBoundingClientRect()
+  if (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) dialog.close()
+}
+function openSiteTours(siteId) { selectedSiteId.value = siteId; navigate('/tours') }
 function date(value) {
   const parsed = value ? new Date(value) : null
   return parsed && Number.isFinite(parsed.getTime()) ? new Intl.DateTimeFormat('ru', { dateStyle: 'short', timeStyle: 'short' }).format(parsed) : 'Сигналов ещё не было'
@@ -368,9 +378,10 @@ async function forgetSession() {
 }
 onMounted(async () => {
   window.addEventListener('hashchange', onHashChange)
+  document.addEventListener('pointerdown', closeMenusOutside)
   await restoreSession()
 })
-onBeforeUnmount(() => { disposed = true; routeTicket++; authTicket++; window.removeEventListener('hashchange', onHashChange) })
+onBeforeUnmount(() => { disposed = true; routeTicket++; authTicket++; window.removeEventListener('hashchange', onHashChange); document.removeEventListener('pointerdown', closeMenusOutside) })
 </script>
 
 <template>
@@ -430,7 +441,7 @@ onBeforeUnmount(() => { disposed = true; routeTicket++; authTicket++; window.rem
       <p v-if="pageError" class="form-error" role="alert">{{ pageError }}</p><p v-if="pageNotice" class="form-success" role="status">{{ pageNotice }}</p>
       <p v-if="loadingSites" class="loading-state" role="status">Загружаем ваши сайты…</p>
       <section v-else-if="!sites.length && !pageError" class="empty-sites"><div class="empty-browser-graphic" aria-hidden="true"><img :src="assetBase + 'empty-browser.svg'" alt=""><img :src="assetBase + 'empty-browser-line.svg'" alt=""><img :src="assetBase + 'empty-browser-dot.svg'" alt=""><img :src="assetBase + 'empty-browser-dot.svg'" alt=""><img :src="assetBase + 'empty-browser-title.svg'" alt=""><img :src="assetBase + 'empty-browser-text.svg'" alt=""></div><h2>Добавьте первый сайт</h2><p>Подключите виджет к сайту, чтобы создавать подсказки<br> для его посетителей.</p><button class="button primary" @click="openCreateSite">+ Добавить сайт</button></section>
-      <div v-else class="site-grid"><article v-for="site in sites" :key="site.id" class="site-card panel"><div class="site-card-title"><h2>{{ site.name }}</h2><details class="row-menu"><summary aria-label="Действия с сайтом">⋮</summary><div><button @click="openSiteSettings(site)">Настройки сайта</button><button @click="editTour(site.id)">Открыть конструктор</button></div></details></div><a :href="safeSiteUrl(site.baseUrl)" target="_blank" rel="noopener noreferrer" class="site-url">{{ site.displayUrl || site.baseUrl }}</a><span class="site-status" :class="site.installationStatus">{{ statusLabel(site.installationStatus) }}</span><div class="site-stats"><span>Туров: {{ site.scenariosCount }}</span><span>Запусков за 7 дней: {{ site.startsLast7Days ? site.startsLast7Days.toLocaleString('ru') : '—' }}</span></div><div class="site-card-actions"><button class="button" @click="selectedSiteId = site.id; navigate('/tours')">Туры</button><button class="text-button" @click="openInstallation(site)">Код подключения</button></div></article><button class="site-card add-site-card" @click="openCreateSite">+ Добавить сайт</button></div>
+      <div v-else class="site-grid"><article v-for="site in sites" :key="site.id" class="site-card panel site-card-clickable" role="link" tabindex="0" :aria-label="'Открыть туры сайта ' + site.name" @click="openSiteTours(site.id)" @keydown.enter.self="openSiteTours(site.id)"><div class="site-card-title"><h2>{{ site.name }}</h2><details class="row-menu" @click.stop><summary aria-label="Действия с сайтом">⋮</summary><div><button @click.stop="openSiteSettings(site)">Настройки сайта</button><button @click.stop="editTour(site.id)">Открыть конструктор</button></div></details></div><a :href="safeSiteUrl(site.baseUrl)" target="_blank" rel="noopener noreferrer" class="site-url" @click.stop>{{ site.displayUrl || site.baseUrl }}</a><span class="site-status" :class="site.installationStatus">{{ statusLabel(site.installationStatus) }}</span><div class="site-stats"><span>Туров: {{ site.scenariosCount }}</span><span>Запусков за 7 дней: {{ site.startsLast7Days ? site.startsLast7Days.toLocaleString('ru') : '—' }}</span></div><div class="site-card-actions"><button class="button" @click.stop="openSiteTours(site.id)">Туры</button><button class="text-button" @click.stop="openInstallation(site)">Код подключения</button></div></article><button class="site-card add-site-card" @click="openCreateSite">+ Добавить сайт</button></div>
     </main>
 
     <TourList v-if="mode === 'tours'" ref="toursPanel" :api="api" :sites="sites" :selected-site-id="selectedSiteId" @edit="editTour" @site-change="selectSite" @installation="openInstallation" />
@@ -440,23 +451,23 @@ onBeforeUnmount(() => { disposed = true; routeTicket++; authTicket++; window.rem
     <MobileEditorNotice v-if="mode === 'editor'" :email="user?.email" @analytics="navigate('/analytics')" />
     <div v-if="editorSite && !booting" v-show="mode === 'editor'" class="cloud-editor">
       <div class="editor-heading"><button class="text-button" @click="navigate('/tours')">← Туры</button><button class="text-button" @click="go('/sites')">← Мои сайты</button><span>{{ editorSite.name }}</span><button class="text-button" @click="openInstallation(editorSite)">Код подключения</button></div>
-      <TourEditor :key="editorSite.id + ':' + previousUserId" ref="editor" class="desktop-tour-editor" :site="editorSite" :initial-document="editorDocument" :api="api" />
+      <TourEditor :key="editorSite.id + ':' + previousUserId" ref="editor" class="desktop-tour-editor" :site="editorSite" :initial-document="editorDocument" :api="api" @appearance="navigate('/appearance')" />
     </div>
 
-    <dialog ref="siteDialog" class="platform-dialog" aria-labelledby="add-site-title" @cancel="siteSaving && $event.preventDefault()">
+    <dialog ref="siteDialog" class="platform-dialog" aria-labelledby="add-site-title" @cancel="siteSaving && $event.preventDefault()" @click="closeOnBackdrop($event, siteDialog, siteSaving)">
       <div class="dialog-heading"><h2 id="add-site-title">Добавить сайт</h2><button class="dialog-close" aria-label="Закрыть добавление сайта" :disabled="siteSaving" @click="siteDialog.close()">×</button></div>
       <p class="hint">Укажите главную страницу сайта или адрес проекта в подпапке.</p><p v-if="siteError" class="form-error" role="alert">{{ siteError }}</p>
       <form @submit.prevent="createSite"><label class="field">Название сайта<input v-model="siteForm.name" required maxlength="200" :disabled="siteSaving" :aria-invalid="!!fieldError(siteFields, 'name')" autofocus></label><label class="field">Адрес сайта<input v-model="siteForm.baseUrl" type="url" placeholder="https://example.com/" required maxlength="2048" :disabled="siteSaving" :aria-invalid="!!fieldError(siteFields, 'baseUrl')"></label><button class="text-button" type="button" :disabled="siteSaving" @click="useDemoSite">Подставить адрес демосайта</button><div class="dialog-actions"><button class="button" type="button" :disabled="siteSaving" @click="siteDialog.close()">Отмена</button><button class="button primary" type="submit" :disabled="siteSaving">{{ siteSaving ? 'Сохраняем…' : 'Добавить сайт' }}</button></div></form>
     </dialog>
 
-    <dialog ref="manageDialog" class="platform-dialog" aria-labelledby="manage-site-title" @cancel="manageBusy && $event.preventDefault()">
+    <dialog ref="manageDialog" class="platform-dialog" aria-labelledby="manage-site-title" @cancel="manageBusy && $event.preventDefault()" @click="closeOnBackdrop($event, manageDialog, manageBusy)">
       <div class="dialog-heading"><h2 id="manage-site-title">Настройки сайта</h2><button class="dialog-close" aria-label="Закрыть настройки сайта" :disabled="manageBusy" @click="manageDialog.close()">×</button></div>
       <p class="hint">{{ managedSite?.baseUrl }}</p><p v-if="manageError" class="form-error" role="alert">{{ manageError }}</p>
       <form @submit.prevent="renameSite"><label class="field">Название сайта<input v-model="managedName" required maxlength="200" :disabled="manageBusy" autofocus></label><div class="dialog-actions"><button class="button" type="button" :disabled="manageBusy" @click="manageDialog.close()">Отмена</button><button class="button primary" type="submit" :disabled="manageBusy">{{ manageBusy ? 'Сохраняем…' : 'Сохранить название' }}</button></div></form>
       <details class="delete-site-settings"><summary>Удаление сайта</summary><p class="hint">Сайт, его сценарии и все публикации будут удалены без возможности восстановления.</p><button class="button danger-button" :disabled="manageBusy" @click="deleteSite">Удалить сайт</button></details>
     </dialog>
 
-    <dialog ref="installDialog" class="platform-dialog installation-dialog" aria-labelledby="installation-title" @close="installationClosed">
+    <dialog ref="installDialog" class="platform-dialog installation-dialog" aria-labelledby="installation-title" @close="installationClosed" @click="closeOnBackdrop($event, installDialog, installBusy)">
       <div class="dialog-heading"><h2 id="installation-title">Подключение {{ installSite?.name }}</h2><button class="dialog-close" aria-label="Закрыть код подключения" @click="installDialog.close()">×</button></div><p class="hint">Установите этот скрипт на все страницы, участвующие в обучении. Для SPA достаточно общей точки входа.</p>
       <p v-if="installBusy" role="status">Загружаем данные с сервера…</p><p v-if="installError" class="form-error" role="alert">{{ installError }}</p>
       <template v-if="installation">

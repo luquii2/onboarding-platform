@@ -173,6 +173,7 @@
       #card-close{right:8px;top:5px;font-size:17px}#card-pointer{position:fixed;pointer-events:none;z-index:1}#card h2{padding-right:12px}h2{font-size:18px;line-height:22px;margin:0 0 8px;font-weight:700}p{white-space:pre-wrap;margin:0 0 16px;color:var(--tip-muted,#64748b)}small{color:var(--tip-muted,#64748b);font-size:12px}#progress{display:block;margin:0 0 16px}
       nav{display:flex;gap:6px;align-items:center;flex-wrap:wrap}button{font:inherit;font-size:12px;font-weight:700;line-height:16px;border:1px solid #e2e8f0;border-radius:6px;padding:7px 12px;background:#fff;color:#0f172a;cursor:pointer}button:focus-visible{outline:3px solid #a5b4fc;outline-offset:2px}#skip{margin-right:auto;border-color:transparent;background:transparent;color:#64748b;padding-left:0}
       #step-dots{display:none}
+      #card.preview-only button{pointer-events:none;cursor:default}
       @media(max-width:760px){#offer,#notice{right:8px;bottom:8px;width:calc(100vw - 16px);max-width:none}#offer-actions button{min-height:44px}#card{left:8px!important;top:auto!important;bottom:max(8px,env(safe-area-inset-bottom));width:calc(100vw - 16px);max-width:none;border-radius:16px;padding:20px 15px 30px}#card-pointer{display:none}#card nav{gap:10px}#card nav button{min-height:48px;font-size:14px}#next,#back{flex:1}#card-close{width:44px;height:44px;top:10px;right:7px;color:var(--tip-text,#0f172a)}#card h2{padding-right:30px}#progress{display:flex;align-items:center;justify-content:space-between;margin:24px 8px 28px 0}#step-dots{display:flex;gap:8px}#step-dots span{width:8px;height:8px;border-radius:50%;background:#cbd5e1}#step-dots .current{background:var(--primary,#4f46e5)}}
     </style><div id="blocker" hidden></div><div id="ring" hidden></div><img id="card-pointer" src="${assetRoot + 'tooltip-pointer.svg'}" alt="" hidden>
     <section id="card" role="dialog" aria-modal="true" aria-labelledby="title" aria-describedby="copy" hidden>
@@ -195,19 +196,19 @@
       emit('trigger_dismissed', { scenarioIds })
     }
     get('offer-later').onclick = get('offer-close').onclick
-    get('card-close').onclick = () => finish('tour_skipped')
+    get('card-close').onclick = () => { if (!run?.previewOnly) finish('tour_skipped') }
     offerChoices.onchange = updateOffer
     offerStart.onclick = () => launchScenario(offerChoices.value)
     get('notice-close').onclick = () => { notice.hidden = true }
-    back.onclick = () => { if (run && !preparing && run.index > 0) { run.index--; showStep() } }
+    back.onclick = () => { if (run && !run.previewOnly && !preparing && run.index > 0) { run.index--; showStep() } }
     next.onclick = () => {
-      if (!run || preparing) return
+      if (!run || run.previewOnly || preparing) return
       const step = run.steps[run.index]
       if (!run.completed.has(step.id)) { run.completed.add(step.id); analytics('step_completed') }
       if (run.index === run.steps.length - 1) finish('tour_completed')
       else { run.index++; showStep() }
     }
-    skip.onclick = () => finish('tour_skipped')
+    skip.onclick = () => { if (!run?.previewOnly) finish('tour_skipped') }
     document.documentElement.append(host)
     setTheme(widgetTheme)
   }
@@ -271,7 +272,7 @@
   }
 
   function cancel() {
-    if (run) analytics('tour_stopped')
+    if (run && !run.previewOnly) analytics('tour_stopped')
     if (run && !embedded) removeStored('run')
     epoch++; run = inspection = mode = hovered = null; preparing = false
     launchPending = false
@@ -280,7 +281,7 @@
   }
 
   function finish(name, message) {
-    analytics(name, message)
+    if (!run?.previewOnly) analytics(name, message)
     if (!embedded) removeStored('run')
     run = null
     cancel()
@@ -353,9 +354,12 @@
     const current = run, token = ++epoch, step = current.steps[current.index]
     preparing = true; ring.hidden = card.hidden = true; blocker.hidden = false
     try {
-      analytics('tour_progress')
-      if (!embedded) saveRun()
+      if (!current.previewOnly) {
+        analytics('tour_progress')
+        if (!embedded) saveRun()
+      }
       if (step.pageUrl !== pageUrl(location.href)) {
+        if (current.previewOnly) { finish('tour_error', 'Откройте страницу шага в окне предпросмотра.'); return }
         analytics('tour_navigate')
         if (!embedded) {
           if (!saveRun()) { finish('tour_error', 'Браузер не разрешил сохранить прогресс. Разрешите хранение данных сайта и повторите обучение.'); return }
@@ -381,8 +385,8 @@
       skip.hidden = !widgetTheme.showSkip || step.showSkip === false || current.index === current.steps.length - 1
       shadow.getElementById('card-close').hidden = step.showClose === false
       next.textContent = current.index === current.steps.length - 1 ? 'Завершить' : 'Далее'
-      card.hidden = false; preparing = false; draw(result.element, true); next.focus({ preventScroll: true })
-      analytics('step_shown'); animate()
+      card.hidden = false; preparing = false; draw(result.element, true); if (!current.previewOnly) next.focus({ preventScroll: true })
+      if (!current.previewOnly) analytics('step_shown'); animate()
     } catch (error) { if (!error.cancelled && run === current) finish('tour_error', 'Не удалось подготовить шаг.') }
   }
 
@@ -513,12 +517,13 @@
       id: payload.runId || crypto.randomUUID(), scenarioId: payload.scenarioId || '', steps, index,
       configVersion: Number.isInteger(payload.configVersion) && payload.configVersion >= 0 ? payload.configVersion : configVersion,
       color: /^#[0-9a-f]{6}$/i.test(payload.color) ? payload.color : '#4f46e5',
-      target: null, completed: new Set(Array.isArray(payload.completed) ? payload.completed.filter(id => ids.has(id)) : []),
+      target: null, previewOnly: payload.previewOnly === true, completed: new Set(Array.isArray(payload.completed) ? payload.completed.filter(id => ids.has(id)) : []),
     }
-    if (run.scenarioId) { dismissed.add(run.scenarioId); store('dismissed', [...dismissed]) }
+    card.classList.toggle('preview-only', run.previewOnly)
+    if (run.scenarioId && !run.previewOnly) { dismissed.add(run.scenarioId); store('dismissed', [...dismissed]) }
     const buttonColor = primaryColor(run.color)
     next.style.background = buttonColor; next.style.color = contrast(buttonColor)
-    if (!payload.started) analytics('tour_started')
+    if (!payload.started && !run.previewOnly) analytics('tour_started')
     showStep()
   }
 
