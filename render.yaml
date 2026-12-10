@@ -1,0 +1,34 @@
+services:
+  - type: web
+    name: onboarding-platform-api
+    runtime: python
+    plan: free
+    region: frankfurt
+    rootDir: backend
+    buildCommand: pip install -r requirements.txt
+    startCommand: alembic upgrade head && uvicorn main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /testconnect/
+    autoDeployTrigger: commit
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: onboarding-platform-db
+          property: connectionString
+      - key: SECRET_KEY
+        generateValue: true
+      - key: CORS_ORIGINS
+        value: '["https://luquii2.github.io"]'
+      - key: PUBLIC_API_URL
+        value: https://onboarding-platform-api.onrender.com
+      - key: WIDGET_URL
+        value: https://luquii2.github.io/onboarding-platform/widget.js
+      - key: EDITOR_ORIGIN
+        value: https://luquii2.github.io
+
+databases:
+  - name: onboarding-platform-db
+    plan: free
+    region: frankfurt
+    postgresMajorVersion: "18"
+    databaseName: onboarding
+    user: onboarding_app
