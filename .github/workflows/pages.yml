@@ -37,6 +37,7 @@ jobs:
         env:
           VITE_BASE_PATH: ${{ steps.pages.outputs.base_path }}/
           VITE_DEMO_SITE_URL: ${{ steps.pages.outputs.base_url }}/demo/
+          VITE_API_BASE_URL: https://onboarding-platform-api-4on8.onrender.com/api/v1
         run: npm run build
       - name: Add demo pages
         env:
