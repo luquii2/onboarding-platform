@@ -19,7 +19,7 @@ services:
       - key: CORS_ORIGINS
         value: '["https://luquii2.github.io"]'
       - key: PUBLIC_API_URL
-        value: https://onboarding-platform-api.onrender.com
+        value: https://onboarding-platform-api-4on8.onrender.com
       - key: WIDGET_URL
         value: https://luquii2.github.io/onboarding-platform/widget.js
       - key: EDITOR_ORIGIN
