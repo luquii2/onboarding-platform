@@ -450,7 +450,7 @@ onBeforeUnmount(() => { disposed = true; routeTicket++; authTicket++; window.rem
 
     <MobileEditorNotice v-if="mode === 'editor'" :email="user?.email" @analytics="navigate('/analytics')" />
     <div v-if="editorSite && !booting" v-show="mode === 'editor'" class="cloud-editor">
-      <div class="editor-heading"><button class="text-button" @click="navigate('/tours')">← Туры</button><button class="text-button" @click="go('/sites')">← Мои сайты</button><span>{{ editorSite.name }}</span><button class="text-button" @click="openInstallation(editorSite)">Код подключения</button></div>
+      <div class="editor-heading"><button class="text-button" @click="navigate('/tours')">← Туры</button><button class="text-button" @click="go('/sites')">← Мои сайты</button><span>{{ editorSite.name }}</span></div>
       <TourEditor :key="editorSite.id + ':' + previousUserId" ref="editor" class="desktop-tour-editor" :site="editorSite" :initial-document="editorDocument" :api="api" @appearance="navigate('/appearance')" />
     </div>
 

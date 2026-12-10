@@ -427,7 +427,7 @@ h3 { font-size: 14px; font-weight: 700; }
 .installation-state.connected { background: #dcfce7; color: #166534; }
 .auth-card:has(.form-error) .field input[aria-invalid=true] { border-color: #dc2626; }
 .tour-table tbody tr:has(.row-menu[open]) { position: relative; z-index: 3; }
-.tour-table tbody tr:last-child .row-menu[open] > div { top: auto; bottom: calc(100% + 6px); }
+
 @media (max-width: 700px) { .analytics-view .view-filters label[for="analytics-tour"], .analytics-view #analytics-tour, .analytics-tours { display: none; } }
 .empty-sites > .button.primary { min-width: 200px; min-height: 44px; }
 
@@ -504,4 +504,19 @@ h3 { font-size: 14px; font-weight: 700; }
   .auth-card .field, .auth-card .password-field { margin: 10px 0; }
   .auth-card.is-register .terms-field { margin: 14px 0; }
   .auth-card .auth-switch { margin-top: 12px; }
+}
+
+.tour-row-actions .row-menu > .tour-action-popup {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+}
+.row-menu > summary:hover, .row-menu[open] > summary {
+  background: var(--primary-light);
+  color: var(--primary);
+}
+.app-header .create-scenario-button::after { line-height: 1; }
+@media (max-width: 1150px) {
+  .app-header .editor-title-label { display: none; }
+  .app-header > .button.launch-settings-button { min-width: 0; }
 }

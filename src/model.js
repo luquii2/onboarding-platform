@@ -105,15 +105,13 @@ export function validationKey(step) {
 }
 
 export function createScenario(name = 'Новый сценарий') {
-  return {
-    id: crypto.randomUUID(), name, enabled: true, color: '#4f46e5', steps: [], triggerConfirmation: '',
-    trigger: {
-      type: 'offer', pageScope: 'all', pageUrl: '', selector: '', label: '',
-      title: 'Показать, как всё устроено?',
-      text: 'Пройдите короткое обучение и познакомьтесь с возможностями сайта.',
-      buttonText: 'Начать обучение',
-    },
+  const trigger = {
+    type: 'offer', pageScope: 'all', pageUrl: '', selector: '', label: '',
+    title: 'Показать, как всё устроено?',
+    text: 'Пройдите короткое обучение и познакомьтесь с возможностями сайта.',
+    buttonText: 'Начать обучение',
   }
+  return { id: crypto.randomUUID(), name, enabled: true, color: '#4f46e5', steps: [], trigger, triggerConfirmation: triggerKey(trigger) }
 }
 
 export function readProject(value, baseUrl) {
@@ -139,7 +137,7 @@ export function readProject(value, baseUrl) {
         buttonText: typeof trigger.buttonText === 'string' ? text(trigger.buttonText, 80) : scenario.trigger.buttonText,
       }
     }
-    scenario.triggerConfirmation = text(item?.triggerConfirmation, 16000)
+    scenario.triggerConfirmation = Object.keys(triggerErrors(scenario.trigger, baseUrl)).length ? '' : triggerKey(scenario.trigger)
     return scenario
   })
   const pages = new Map([[canonicalUrl(baseUrl, baseUrl), { url: canonicalUrl(baseUrl, baseUrl), title: 'Главная страница' }]])

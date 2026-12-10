@@ -5,7 +5,7 @@ import StepTextField from './components/StepTextField.vue'
 import DropdownSelect from './components/DropdownSelect.vue'
 import { createProjectPersistence } from './projectPersistence.js'
 import { DEFAULT_THEME, normalizeTheme } from './theme.js'
-import { DEVICES, applyTarget, canonicalUrl, configFor, createStep, createScenario, createPlayback, exportProject, isDraft, normalizeActions, readProject, validationKey, confirmTrigger, triggerErrors, triggerIsReady, runtimeSignature } from './model.js'
+import { DEVICES, applyTarget, canonicalUrl, configFor, createStep, createScenario, createPlayback, exportProject, isDraft, normalizeActions, readProject, validationKey, triggerKey, triggerErrors, triggerIsReady, runtimeSignature } from './model.js'
 import './styles.css'
 
 const props = defineProps({ site: Object, initialDocument: Object, api: Object })
@@ -83,8 +83,10 @@ const availablePages = computed(() => {
 })
 watch(() => scenario.value?.trigger, () => {
   if (!scenario.value) return
-  try { confirmTrigger(scenario.value, SITE); settingsMessage.value = '' }
-  catch { /* Invalid settings remain editable and are explained when the user tries to launch. */ }
+  if (!Object.keys(triggerErrors(scenario.value.trigger, SITE)).length) {
+    scenario.value.triggerConfirmation = triggerKey(scenario.value.trigger)
+    settingsMessage.value = ''
+  }
 }, { deep: true, immediate: true })
 const waitingMessage = computed(() => {
   if (!launchSession.value) return ''
@@ -280,17 +282,21 @@ async function ensurePage(step) {
 }
 
 async function previewSelectedStep() {
-  const step = selected.value, token = ++highlightVersion
+  const step = selected.value
   if (!step || isDraft(step) || !mainReady.value || interaction.value || playing.value || armed.value || step.pageUrl !== currentPage.value) return
+  const token = ++highlightVersion
   try {
     const display = editingStep.value?.id === step.id ? editingStep.value.fields : step
     const result = await mainFrame.value.request('preview', {
       scenarioId: scenario.value.id, scenarioName: scenario.value.name, color: scenario.value.color,
-      previewOnly: true, index: 0, theme: runtimeTheme.value,
-      steps: [{ id: step.id, title: display.title, text: display.text, placement: display.placement, showBack: display.showBack, showSkip: display.showSkip, showClose: display.showClose, highlight: display.highlight, dimBackground: display.dimBackground, pageUrl: step.pageUrl, config: configFor(step, device.value) }],
+      previewOnly: true, previewNavigation: !editingStep.value, runId: String(token), index: steps.value.indexOf(step), theme: runtimeTheme.value,
+      steps: steps.value.map(item => ({
+        ...item, ...(item.id === step.id ? display : {}),
+        config: configFor(item, device.value),
+      })),
     })
     if (token !== highlightVersion || selectedId.value !== step.id || interaction.value || playing.value || armed.value) return
-    status.value = result?.ok ? 'Предпросмотр выбранного шага.' : 'Не удалось показать шаг. Повторите выбор.'
+    status.value = result?.ok ? 'Предпросмотр выбранного шага.' : result?.message || 'Не удалось показать шаг. Повторите выбор.'
   } catch (error) { if (token === highlightVersion) status.value = error.message }
 }
 
@@ -318,6 +324,10 @@ function onMainReady(info) {
   }
   if (selected.value && selected.value.pageUrl !== url) selectedId.value = null
   if (armed.value) { syncTriggers(); return }
+  if (editingStep.value?.isNew && selected.value && isDraft(selected.value)) {
+    status.value = 'Откройте нужную страницу сайта и нажмите «Выбрать элемент».'
+    return
+  }
   if (!interaction.value) { status.value = 'Сайт подключен. Выберите шаг или добавьте новый.'; previewSelectedStep() }
 }
 
@@ -342,7 +352,10 @@ function addStep() {
   steps.value.push(step)
   selectedId.value = step.id
   openStepEditor(step, true)
-  beginPick(step, device.value)
+  highlightVersion++
+  if (armed.value) disableTriggers()
+  else mainFrame.value?.request('cancel').catch(() => {})
+  status.value = 'Откройте нужную страницу сайта и нажмите «Выбрать элемент».'
 }
 
 function openStepEditor(step, isNew = false) {
@@ -379,7 +392,9 @@ async function beginPick(step, kind, actions = []) {
   highlightVersion++; interaction.value = task; resetPlayback(); disableTriggers(); device.value = kind
   status.value = 'Нажмите на конечный элемент внутри сайта. Шаг уже добавлен.'
   try {
-    await ensurePage(step); await nextTick()
+    if (isDraft(step)) await waitForMain()
+    else await ensurePage(step)
+    await nextTick()
     if (token !== sequence || interaction.value?.id !== task.id) return
     await mainFrame.value.request('pick-start', { taskId: task.id })
   } catch (error) {
@@ -424,6 +439,18 @@ async function cancelInteraction() {
 
 function onWidgetEvent(message) {
   const task = interaction.value
+  if (message.name === 'step_preview_action') {
+    if (task || playing.value || armed.value || message.runId !== String(highlightVersion) || message.stepId !== selected.value?.id) return
+    if (message.action === 'close') {
+      highlightVersion++
+      mainFrame.value.request('cancel').catch(() => {})
+      status.value = 'Предпросмотр шага закрыт.'
+    } else if (!editingStep.value && ['next', 'back'].includes(message.action)) {
+      const index = steps.value.indexOf(selected.value) + (message.action === 'next' ? 1 : -1)
+      if (steps.value[index]) selectStep(steps.value[index])
+    }
+    return
+  }
   if (message.name === 'picked' && task && message.taskId === task.id) {
     if (task.kind === 'trigger') {
       try {
@@ -549,10 +576,12 @@ async function stopPreview() {
 }
 
 function addScenario() {
-  disableTriggers(); resetSettingsPanel(); selectedId.value = null
+  if (armed.value) disableTriggers()
+  else if (mainReady.value) mainFrame.value.request('cancel').catch(() => {})
+  resetSettingsPanel(); selectedId.value = null
   const item = createScenario('Сценарий ' + (project.value.scenarios.length + 1))
   project.value.scenarios.push(item); project.value.activeScenarioId = item.id
-  status.value = 'Добавьте шаги нового сценария и выберите способ запуска.'
+  status.value = 'Добавьте шаги нового тура. Приглашение уже настроено.'
 }
 
 async function chooseScenario(id) {
@@ -560,6 +589,7 @@ async function chooseScenario(id) {
   project.value.activeScenarioId = id
   selectedId.value = null
   if (scenario.value.steps[0]) await selectStep(scenario.value.steps[0])
+  else if (mainReady.value) mainFrame.value.request('cancel').catch(() => {})
 }
 
 function deleteScenario() {
@@ -605,7 +635,7 @@ async function syncTriggers(resetOffers = false) {
 
 async function startTour() {
   clearNotification()
-  if (!launchReady.value) { await showSettingsError('Настройте и сохраните запуск сценария перед началом тура.'); return }
+  if (!launchReady.value) { await showSettingsError('Заполните обязательные поля в настройках запуска.'); return }
   try {
     const snapshot = JSON.parse(JSON.stringify(scenario.value))
     const config = exportProject({ ...project.value, scenarios: [{ ...snapshot, enabled: true }] }, SITE)
@@ -627,7 +657,7 @@ onBeforeUnmount(() => { disposed = true; persistence?.dispose(); window.removeEv
       <div v-if="editingStep" class="editor-breadcrumb">{{ scenario.name }} › {{ editingStep.isNew ? 'Новый шаг' : 'Шаг ' + (steps.findIndex(step => step.id === editingStep.id) + 1) }}</div>
       <div v-else class="editor-title-controls"><span class="editor-title-label">Конструктор тура:</span><DropdownSelect class="scenario-select" :model-value="scenario.id" :options="launchOptions" label="Выберите сценарий" :disabled="editingLocked || !!interaction" compact @update:model-value="chooseScenario" /><button class="button create-scenario-button" aria-label="Новый сценарий" :disabled="editingLocked || !!interaction || project.scenarios.length >= 20" @click="addScenario">+ Новый сценарий</button></div>
       <span class="connection" :class="{ online: mainReady }">{{ mainReady ? 'Сайт подключен' : 'Подключаем сайт' }}</span>
-      <button v-if="!editingStep" class="button launch-settings-button" :disabled="editingLocked || !!interaction" @click="openLaunchSettings">Настройки запуска <span class="setup-badge" :class="{ ready: launchReady }">{{ launchReady ? 'Авто' : 'Проверить' }}</span></button>
+      <button v-if="!editingStep" class="button launch-settings-button" :disabled="editingLocked || !!interaction" @click="openLaunchSettings">Настройки запуска <span v-if="!launchReady" class="setup-badge">{{ launchReady ? '' : 'Проверить' }}</span></button>
       <button v-if="cloud && !editingStep" class="button primary" :disabled="editingLocked || serverState.busy || !!interaction" @click="publishProject">Опубликовать</button>
       <button v-if="playing || armed" class="button" @click="stopPreview">Остановить тур</button>
       <button v-else class="button" :disabled="!mainReady || !steps.length || !!interaction || editingLocked" @click="previewEditedTour">{{ editingStep ? 'Предпросмотр тура' : 'Предпросмотр' }}</button>
@@ -695,7 +725,12 @@ onBeforeUnmount(() => { disposed = true; persistence?.dispose(); window.removeEv
           <template v-if="editingStep && selected">
             <div class="panel-title"><h2>{{ editingStep.isNew ? 'Новый шаг' : 'Редактирование шага' }}</h2><span class="hint">{{ steps.indexOf(selected) + 1 }} из {{ steps.length }}</span></div>
             <div class="field step-target-field">Элемент на странице
-              <button class="button full-width" type="button" :disabled="!mainReady || editingLocked || !!interaction" @click="beginPick(selected, device)">{{ isDraft(selected) ? 'Элемент не выбран — кликните на сайте' : (selected.label || selected.selector || 'Элемент выбран') + ' · Выбрать другой' }}</button>
+              <button class="button full-width" type="button" :disabled="!mainReady || editingLocked || !!interaction" @click="beginPick(selected, device)">{{ isDraft(selected) ? 'Выбрать элемент' : 'Выбрать другой элемент' }}</button>
+            </div>
+            <div v-if="interaction?.stepId === selected.id" class="interaction-card">
+              <strong>{{ interaction.phase === 'record' ? 'Откройте меню или нужный раздел на сайте' : 'Нажмите на нужный элемент сайта' }}</strong>
+              <button v-if="interaction.phase === 'record'" class="button" @click="chooseFinalTarget">Выбрать конечный элемент</button>
+              <button class="button subtle" @click="cancelInteraction">Отменить выбор</button>
             </div>
             <label class="field step-count-field">Заголовок<input v-model="editingStep.fields.title" maxlength="60" placeholder="Например: Запишитесь на курс"><small>{{ editingStep.fields.title.length }}/60</small></label>
             <StepTextField v-model="editingStep.fields.text" />
@@ -716,12 +751,12 @@ onBeforeUnmount(() => { disposed = true; persistence?.dispose(); window.removeEv
             </div>
           </template>
           <div v-if="interaction?.kind === 'trigger'" class="interaction-card"><strong>Выберите элемент запуска в окне сайта</strong><p>Нажмите на элемент, по которому пользователь должен запускать этот тур. Выбор сохраняется автоматически.</p><button class="button subtle" @click="cancelInteraction">Отменить настройку</button></div>
-          <template v-else-if="selected">
+          <template v-else-if="selected && !editingStep">
             <div class="panel-title"><h2>Настройка шага</h2><span v-if="isDraft(selected)" class="draft-badge">Черновик</span></div>
             <p class="step-preview-copy">{{ selected.title || 'Без заголовка' }}<span>{{ isDraft(selected) ? 'Сначала выберите элемент сайта.' : 'Предпросмотр шага показан на сайте слева.' }}</span></p>
             <button class="button full-width" :disabled="editingLocked || !!interaction" @click="openStepEditor(selected)">Редактировать</button>
           </template>
-          <div v-else class="empty-inspector"><h2>Выберите шаг</h2><p>Здесь появятся текст подсказки и результаты проверки обеих версий сайта.</p></div>
+          <div v-else-if="!editingStep" class="empty-inspector"><h2>Выберите шаг</h2><p>Здесь появятся текст подсказки и результаты проверки обеих версий сайта.</p></div>
           <details v-if="!editingStep" class="events-details"><summary>События предпросмотра</summary><ul><li v-for="event in events" :key="event.id">{{ event.time }} · {{ event.scenarioName }} · {{ event.name }}</li></ul></details>
         </aside>
       </div>
