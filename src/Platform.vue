@@ -23,6 +23,14 @@ const apiInput = ref(apiBase.value), connectionOpen = ref(false), connectionErro
 const token = ref(null), user = ref(null), previousUserId = ref(null), booting = ref(true)
 const sessionError = ref(''), accountError = ref('')
 const route = ref(location.hash.slice(1) || '/login'), mode = ref('auth'), authMode = ref('login')
+const sidebarCollapsed = ref(false)
+try { sidebarCollapsed.value = localStorage.getItem('onboarding-sidebar-collapsed') === 'true' } catch {}
+
+function toggleDesktopSidebar() {
+  sidebarCollapsed.value = !sidebarCollapsed.value
+  try { localStorage.setItem('onboarding-sidebar-collapsed', String(sidebarCollapsed.value)) } catch {}
+}
+
 const sidebarOpen = ref(false), passwordVisible = ref(false), selectedSiteId = ref(''), toursPanel = ref(null), appearancePanel = ref(null)
 const working = ref(false), authError = ref(''), authFields = ref([]), authNotice = ref('')
 const credentials = ref({ companyName: '', email: '', password: '', acceptTerms: false })
@@ -385,9 +393,15 @@ onBeforeUnmount(() => { disposed = true; routeTicket++; authTicket++; window.rem
 </script>
 
 <template>
-  <div class="platform-shell" :class="{ 'has-sidebar': showShell, 'auth-shell': mode === 'auth' }">
+  <div class="platform-shell" :class="{ 'has-sidebar': showShell, 'sidebar-collapsed': showShell && sidebarCollapsed, 'auth-shell': mode === 'auth' }">
     <SidebarNav v-if="showShell" :active="activeNav" :open="sidebarOpen" :account-name="displayName" @navigate="navigate" @close="sidebarOpen = false" @connection="connectionOpen = !connectionOpen" @logout="signOut()" @logout-all="signOut(true)" />
     <header class="platform-header" :class="{ 'auth-header': mode === 'auth' || mode === 'session-error', 'editor-page-header': mode === 'editor' }">
+      <button v-if="showShell" type="button" class="desktop-sidebar-toggle"
+        :aria-label="sidebarCollapsed ? 'Показать боковое меню' : 'Скрыть боковое меню'"
+        :title="sidebarCollapsed ? 'Показать боковое меню' : 'Скрыть боковое меню'"
+        :aria-expanded="!sidebarCollapsed" aria-controls="main-sidebar" @click="toggleDesktopSidebar">
+        <span aria-hidden="true">{{ sidebarCollapsed ? '›' : '‹' }}</span>
+      </button>
       <button v-if="showShell" class="menu-toggle" aria-label="Открыть главное меню" :aria-expanded="sidebarOpen" @click="sidebarOpen = !sidebarOpen">☰</button>
       <h1 v-if="showShell" class="page-title">{{ pageTitle }}</h1>
       <div class="platform-nav">

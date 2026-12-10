@@ -531,3 +531,29 @@ h3 { font-size: 14px; font-weight: 700; }
   .app-header .editor-title-label { display: none; }
   .app-header > .button.launch-settings-button { min-width: 0; }
 }
+
+.desktop-sidebar-toggle { display: none; }
+@media (min-width: 901px) {
+  .platform-shell.has-sidebar { --sidebar-width: 240px; padding-left: var(--sidebar-width); }
+  .platform-shell.has-sidebar.sidebar-collapsed { --sidebar-width: 0px; }
+  .sidebar-collapsed .sidebar { display: none; }
+  .desktop-sidebar-toggle {
+    display: grid;
+    place-items: center;
+    flex: 0 0 36px;
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: white;
+    color: var(--muted);
+    font-size: 24px;
+    line-height: 1;
+  }
+  .desktop-sidebar-toggle:hover {
+    background: var(--primary-light);
+    color: var(--primary);
+  }
+  .app-header { left: calc(var(--sidebar-width, 240px) + 72px); }
+}
