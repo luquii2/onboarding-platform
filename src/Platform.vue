@@ -98,7 +98,7 @@ function date(value) {
   return parsed && Number.isFinite(parsed.getTime()) ? new Intl.DateTimeFormat('ru', { dateStyle: 'short', timeStyle: 'short' }).format(parsed) : 'Сигналов ещё не было'
 }
 
-async function mayLeave() { if (mode.value === 'appearance' && appearancePanel.value && !appearancePanel.value.mayLeave()) return false; return !editor.value || await editor.value.mayLeave() }
+async function mayLeave() { if (mode.value === 'appearance' && appearancePanel.value && !await appearancePanel.value.mayLeave()) return false; return !editor.value || await editor.value.mayLeave() }
 async function go(path) {
   if (path === route.value) return
   if (!await mayLeave()) return

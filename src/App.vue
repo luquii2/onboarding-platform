@@ -45,7 +45,6 @@ onMounted(async () => {
 const project = ref(readProject(null, SITE))
 const scenario = computed(() => project.value.scenarios.find(item => item.id === project.value.activeScenarioId) || project.value.scenarios[0])
 const steps = computed({ get: () => scenario.value.steps, set: value => { scenario.value.steps = value } })
-const color = computed({ get: () => scenario.value.color, set: value => { scenario.value.color = value } })
 const selectedId = ref(null), device = ref('desktop')
 const editingStep = ref(null)
 const placements = { auto: 'Авто', top: 'Сверху', bottom: 'Снизу', left: 'Слева', right: 'Справа' }
@@ -488,12 +487,6 @@ function onWidgetEvent(message) {
   }
 }
 
-function moveStep(id, delta) {
-  const from = steps.value.findIndex(step => step.id === id), to = from + delta
-  if (from < 0 || to < 0 || to >= steps.value.length) return
-  const list = [...steps.value]; [list[from], list[to]] = [list[to], list[from]]; steps.value = list
-}
-
 function deleteStep(id) {
   if (editingStep.value?.id === id) editingStep.value = null
   if (interaction.value?.stepId === id) cancelInteraction()
@@ -714,8 +707,6 @@ onBeforeUnmount(() => { disposed = true; persistence?.dispose(); window.removeEv
             </details>
             <label class="step-toggle">Подсвечивать элемент<input v-model="editingStep.fields.highlight" class="switch-input" type="checkbox"></label>
             <label class="step-toggle">Затемнять фон<input v-model="editingStep.fields.dimBackground" class="switch-input" type="checkbox"></label>
-            <label class="field color-field">Цвет кнопок тура<input v-model="color" type="color" :disabled="editingLocked"></label>
-            <div class="step-actions editor-step-actions"><button :disabled="steps.indexOf(selected) === 0 || !!interaction || editingLocked" @click="moveStep(selected.id, -1)">Переместить вверх</button><button :disabled="steps.indexOf(selected) === steps.length - 1 || !!interaction || editingLocked" @click="moveStep(selected.id, 1)">Переместить вниз</button></div>
             <button v-if="!editingStep.isNew" class="text-button step-delete" @click="deleteStep(selected.id)">Удалить шаг</button>
             <div class="step-form-actions">
               <button class="button" :disabled="serverState.busy || editingLocked" @click="closeStepEditor()">Отмена</button>

@@ -17,13 +17,11 @@
     const rgb = [1, 3, 5].map(index => parseInt(color.slice(index, index + 2), 16))
     return (rgb[0] * 299 + rgb[1] * 587 + rgb[2] * 114) / 1000 > 145 ? '#0f172a' : '#fff'
   }
-  function primaryColor(value) { return /^#[0-9a-f]{6}$/i.test(value) && value.toLowerCase() !== '#4f46e5' ? value : widgetTheme.primaryColor || '#4f46e5' }
   function setTheme(value) {
-    const theme = { primaryColor: '#4f46e5', textColor: '#0f172a', backgroundColor: '#ffffff', fontFamily: 'Inter', borderRadius: 8, defaultPlacement: 'bottom', cardStyle: 'light', showProgress: true, showSkip: true }
+    const theme = { primaryColor: '#4f46e5', textColor: '#0f172a', backgroundColor: '#ffffff', fontFamily: 'Inter', borderRadius: 8, cardStyle: 'light', showProgress: true, showSkip: true }
     for (const key of ['primaryColor', 'textColor', 'backgroundColor']) if (/^#[0-9a-f]{6}$/i.test(value?.[key])) theme[key] = value[key]
     if (typeof value?.fontFamily === 'string' && value.fontFamily.length <= 100 && /^[\p{L}\p{N} ,"'_-]+$/u.test(value.fontFamily)) theme.fontFamily = value.fontFamily
     if (Number.isInteger(value?.borderRadius) && value.borderRadius >= 0 && value.borderRadius <= 32) theme.borderRadius = value.borderRadius
-    if (['top', 'bottom', 'left', 'right'].includes(value?.defaultPlacement)) theme.defaultPlacement = value.defaultPlacement
     if (value?.cardStyle === 'colored') theme.cardStyle = 'colored'
     for (const key of ['showProgress', 'showSkip']) if (typeof value?.[key] === 'boolean') theme[key] = value[key]
     widgetTheme = theme
@@ -33,7 +31,7 @@
     host.style.setProperty('--tip-muted', colored ? contrast(theme.primaryColor) : theme.textColor.toLowerCase() === '#0f172a' ? '#64748b' : theme.textColor)
     host.style.setProperty('--tip-radius', theme.borderRadius + 'px'); host.style.setProperty('--tip-font', theme.fontFamily)
     progress.hidden = !theme.showProgress; skip.hidden = !theme.showSkip
-    if (run) { const color = primaryColor(run.color); next.style.background = color; next.style.color = contrast(color) }
+    if (run) { const color = widgetTheme.primaryColor; next.style.background = color; next.style.color = contrast(color) }
   }
 
   const post = (type, payload = {}, id) => embedded && session && window.parent.postMessage({ channel: CHANNEL, session, type, id, payload }, editorOrigin)
@@ -309,7 +307,7 @@
     Object.assign(ring.style, { left: (rect.left - 3) + 'px', top: (rect.top - 3) + 'px', width: (rect.width + 6) + 'px', height: (rect.height + 6) + 'px', outlineStyle: highlight ? 'solid' : 'none', boxShadow: shade ? '0 0 0 9999px #0f172a66' : highlight ? '0 0 0 4px #4f46e522' : 'none' })
     if (dimmed) {
       const width = card.offsetWidth, height = card.offsetHeight
-      const preferred = ['top', 'bottom', 'left', 'right'].includes(step?.placement) ? step.placement : widgetTheme.defaultPlacement
+      const preferred = ['top', 'bottom', 'left', 'right'].includes(step?.placement) ? step.placement : 'bottom'
       let left = rect.left, top = rect.bottom + 16, placement = preferred || 'bottom'
       if (placement === 'top') top = rect.top - height - 16
       if (placement === 'left') { left = rect.left - width - 16; top = rect.top }
@@ -542,7 +540,7 @@
     }
     card.setAttribute('aria-modal', String(!run.previewOnly))
     if (run.scenarioId && !run.previewOnly) { dismissed.add(run.scenarioId); store('dismissed', [...dismissed]) }
-    const buttonColor = primaryColor(run.color)
+    const buttonColor = widgetTheme.primaryColor
     next.style.background = buttonColor; next.style.color = contrast(buttonColor)
     if (!payload.started && !run.previewOnly) analytics('tour_started')
     return showStep()
@@ -564,7 +562,7 @@
     offerTitle.textContent = scenario.trigger.title || 'Нужно помочь освоиться?'
     offerText.textContent = scenario.trigger.text || 'Пройдите короткое обучение.'
     offerStart.textContent = scenario.trigger.buttonText || 'Начать обучение'
-    const color = primaryColor(scenario.color)
+    const color = widgetTheme.primaryColor
     offerStart.style.background = color; offerStart.style.color = contrast(color)
   }
   function renderOffer() {
