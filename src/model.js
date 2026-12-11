@@ -104,12 +104,27 @@ export function validationKey(step) {
   return JSON.stringify({ id: step.id, pageUrl: step.pageUrl, selector: step.selector, variants: step.variants })
 }
 
+export const INVITATION_ICONS = [
+  { value: '?', label: 'Знак вопроса' },
+  { value: '👋', label: 'Приветствие' },
+  { value: '💡', label: 'Идея' },
+  { value: '🚀', label: 'Ракета' },
+  { value: '✨', label: 'Искры' },
+  { value: '🎓', label: 'Обучение' },
+  { value: '🎯', label: 'Цель' },
+  { value: '🧭', label: 'Компас' },
+]
+
+function invitationIcon(value) {
+  return INVITATION_ICONS.some(icon => icon.value === value) ? value : INVITATION_ICONS[0].value
+}
+
 export function createScenario(name = 'Новый сценарий') {
   const trigger = {
     type: 'offer', pageScope: 'all', pageUrl: '', selector: '', label: '',
     title: 'Показать, как всё устроено?',
     text: 'Пройдите короткое обучение и познакомьтесь с возможностями сайта.',
-    buttonText: 'Начать обучение',
+    buttonText: 'Начать обучение', icon: invitationIcon(),
   }
   return { id: crypto.randomUUID(), name, enabled: true, color: '#4f46e5', steps: [], trigger, triggerConfirmation: triggerKey(trigger) }
 }
@@ -134,6 +149,7 @@ export function readProject(value, baseUrl) {
         pageScope: ['all', 'page'].includes(trigger.pageScope) ? trigger.pageScope : trigger.pageUrl ? 'page' : 'all',
         title: typeof trigger.title === 'string' ? text(trigger.title, 120) : scenario.trigger.title,
         text: typeof trigger.text === 'string' ? text(trigger.text, 500) : scenario.trigger.text,
+        icon: invitationIcon(trigger.icon),
         buttonText: typeof trigger.buttonText === 'string' ? text(trigger.buttonText, 80) : scenario.trigger.buttonText,
       }
     }
@@ -192,6 +208,7 @@ export function runtimeSignature(config, baseUrl) {
   if (!Array.isArray(config?.scenarios)) throw new Error('В ответе API нет списка сценариев.')
   return JSON.stringify(config.scenarios.map(scenario => ({
     id: scenario.id, name: scenario.name, color: scenario.color, trigger: triggerKey(scenario.trigger),
+    ...(scenario.trigger.type === 'offer' ? { icon: invitationIcon(scenario.trigger.icon) } : {}),
     steps: scenario.steps.map(step => ({
       id: step.id, title: step.title, text: step.text, pageUrl: canonicalUrl(step.pageUrl, baseUrl),
       variants: { desktop: configFor(step, 'desktop'), mobile: configFor(step, 'mobile') },

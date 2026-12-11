@@ -8,7 +8,7 @@
   const CHANNEL = 'onboarding-prototype/v3'
   let session = '', validator = false, epoch = 0, mode = null, run = null, inspection = null, hovered = null, raf = 0, preparing = false
   let host, shadow, ring, card, blocker, heading, copy, progress, back, next, skip, previousFocus, pointer
-  let offer, offerTitle, offerText, offerStart, offerChoices, notice
+  let offer, offerIcon, offerTitle, offerText, offerStart, offerChoices, notice
   let catalog = [], siteId = '', configVersion = 0, launchPending = false, dismissed = new Set()
   let widgetTheme = {}
   const assetRoot = new URL('design/', document.currentScript?.src || new URL('widget.js', location.href)).href
@@ -192,7 +192,7 @@
     const get = id => shadow.getElementById(id)
     ring = get('ring'); card = get('card'); blocker = get('blocker'); heading = get('title'); copy = get('copy'); progress = get('progress'); pointer = get('card-pointer')
     back = get('back'); next = get('next'); skip = get('skip')
-    offer = get('offer'); offerTitle = get('offer-title'); offerText = get('offer-text'); offerStart = get('offer-start'); offerChoices = get('offer-choices'); notice = get('notice')
+    offer = get('offer'); offerIcon = get('offer-icon'); offerTitle = get('offer-title'); offerText = get('offer-text'); offerStart = get('offer-start'); offerChoices = get('offer-choices'); notice = get('notice')
     get('offer-close').onclick = () => {
       const scenarioIds = eligibleOffers().map(scenario => scenario.id)
       for (const id of scenarioIds) dismissed.add(id)
@@ -562,6 +562,8 @@
   function updateOffer() {
     const scenario = catalog.find(item => item.id === offerChoices.value)
     if (!scenario) return
+    const icon = scenario.trigger.icon
+    offerIcon.textContent = ['?', '👋', '💡', '🚀', '✨', '🎓', '🎯', '🧭'].includes(icon) ? icon : '?'
     offerTitle.textContent = scenario.trigger.title || 'Нужно помочь освоиться?'
     offerText.textContent = scenario.trigger.text || 'Пройдите короткое обучение.'
     offerStart.textContent = scenario.trigger.buttonText || 'Начать обучение'

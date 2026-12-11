@@ -2,7 +2,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import DropdownSelect from './DropdownSelect.vue'
 import PreviewFrame from './PreviewFrame.vue'
-import { canonicalUrl, DEVICES, readProject, triggerErrors } from '../model.js'
+import { canonicalUrl, DEVICES, INVITATION_ICONS, readProject, triggerErrors } from '../model.js'
 import { normalizeTheme } from '../theme.js'
 import { createProjectPersistence } from '../projectPersistence.js'
 
@@ -228,6 +228,13 @@ defineExpose({ mayLeave })
       <p v-if="invitationOnly && trigger.type !== 'offer'" class="hint">Эта карточка появится на сайте, если в запуске тура выбрать «Показать приглашение».</p>
       <section v-if="invitationOnly" class="offer-settings" aria-label="Текст приглашения">
         <div class="offer-settings-fields">
+          <fieldset class="offer-icon-picker">
+            <legend>Значок приглашения</legend>
+            <label v-for="icon in INVITATION_ICONS" :key="icon.value" :title="icon.label">
+              <input v-model="trigger.icon" class="visually-hidden" type="radio" name="invitation-icon" :value="icon.value" :aria-label="icon.label">
+              <span aria-hidden="true">{{ icon.value }}</span>
+            </label>
+          </fieldset>
           <div class="offer-field-grid">
             <label class="field">Заголовок
               <input v-model="trigger.title" maxlength="120" :aria-invalid="!!errors.title">
@@ -247,7 +254,7 @@ defineExpose({ mayLeave })
           <h3 class="offer-preview-label">Предпросмотр</h3>
           <article class="offer-preview-card" :style="offerPreviewStyle">
             <span class="offer-preview-close" aria-hidden="true">×</span>
-            <h4><span class="offer-preview-icon" aria-hidden="true">?</span>{{ trigger.title || 'Нужно помочь освоиться?' }}</h4>
+            <h4><span class="offer-preview-icon" aria-hidden="true">{{ trigger.icon }}</span>{{ trigger.title || 'Нужно помочь освоиться?' }}</h4>
             <p>{{ trigger.text || 'Пройдите короткое обучение.' }}</p>
             <div class="offer-preview-actions" aria-hidden="true">
               <span>Не сейчас</span>
