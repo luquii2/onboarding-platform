@@ -6,7 +6,6 @@ const items = [
   { id: 'sites', label: 'Сайты', path: '/sites' },
   { id: 'tours', label: 'Туры', path: '/tours' },
   { id: 'analytics', label: 'Аналитика', path: '/analytics' },
-  { id: 'appearance', label: 'Настройка вида', path: '/appearance' },
 ]
 </script>
 
@@ -21,7 +20,20 @@ const items = [
       <span aria-hidden="true">{{ collapsed ? '›' : '‹' }}</span>
     </button>
     <button class="sidebar-close" aria-label="Закрыть меню" @click="emit('close')">×</button>
-    <nav><a v-for="item in items" :key="item.id" :href="'#' + item.path" :class="{ active: active === item.id }" :aria-current="active === item.id ? 'page' : undefined" @click.prevent="emit('navigate', item.path)"><img :src="baseUrl + 'design/nav-' + item.id + '.svg'" alt="">{{ item.label }}</a></nav>
+    <nav>
+      <div v-for="item in items" :key="item.id" class="sidebar-nav-item">
+        <a :href="'#' + item.path" :class="{ active: active === item.id }"
+          :aria-current="active === item.id ? 'page' : undefined" @click.prevent="emit('navigate', item.path)">
+          <img :src="baseUrl + 'design/nav-' + item.id + '.svg'" alt="">{{ item.label }}
+        </a>
+        <div v-if="item.id === 'tours'" class="sidebar-subnav" role="group" aria-label="Туры">
+          <a href="#/appearance" :class="{ active: active === 'appearance' }"
+            :aria-current="active === 'appearance' ? 'page' : undefined" @click.prevent="emit('navigate', '/appearance')">
+            <img :src="baseUrl + 'design/nav-appearance.svg'" alt="">Настройка вида
+          </a>
+        </div>
+      </div>
+    </nav>
     <div class="sidebar-footer">
       <span v-if="accountName" class="sidebar-account account-name">{{ accountName }}</span>
       <button @click="emit('connection')">Подключение API</button>

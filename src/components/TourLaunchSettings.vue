@@ -78,9 +78,19 @@ function openPicker() {
 }
 
 function closePicker() {
+  if (pickerDialog.value?.open) return
   pickerOpen.value = false
   taskId.value = ''
   ready.value = false
+}
+
+function closeOnBackdrop(event) {
+  const dialog = pickerDialog.value
+  if (event.target !== dialog) return
+  const { left, right, top, bottom } = dialog.getBoundingClientRect()
+  if (event.clientX < left || event.clientX > right || event.clientY < top || event.clientY > bottom) {
+    dialog.close()
+  }
 }
 
 function frameReady(info) {
@@ -129,7 +139,7 @@ function onWidgetEvent(message) {
     if (pageUrl !== currentPage.value || typeof message.selector !== 'string' || !message.selector.trim()) {
       throw new Error('Повторите выбор на текущей странице сайта.')
     }
-    Object.assign(trigger.value, { pageUrl, pageScope: 'page', selector: message.selector, label: message.label || '' })
+    Object.assign(trigger.value, { pageUrl, selector: message.selector, label: message.label || '' })
     pickerDialog.value.close()
   } catch (failure) { frameStatus.value = failure.message }
 }
@@ -195,6 +205,7 @@ defineExpose({ mayLeave })
         <div v-if="trigger.pageScope === 'page'" class="field">Страница запуска
           <DropdownSelect v-model="trigger.pageUrl" label="Страница запуска" placeholder="Выберите страницу" :options="pages" />
         </div>
+        <p v-if="trigger.type === 'click'" class="hint">На всех страницах тур запустится только там, где есть элемент, совпадающий с выбранным. На выбранной странице нажатие сработает только по указанному адресу.</p>
         <p v-if="errors.pageUrl" class="field-error">{{ errors.pageUrl }}</p>
       </fieldset>
       <div v-if="trigger.type === 'offer'" class="offer-settings">
@@ -206,12 +217,13 @@ defineExpose({ mayLeave })
       <div v-if="trigger.type === 'click'" class="launch-site-picker">
         <button class="button" @click="openPicker">{{ trigger.selector ? 'Изменить элемент' : 'Выбрать' }}</button>
         <span v-if="trigger.selector" class="hint">Выбрано: {{ trigger.label || trigger.selector }}</span>
-        <dialog ref="pickerDialog" class="platform-dialog launch-picker-dialog" aria-labelledby="launch-picker-title" @close="closePicker">
+        <dialog ref="pickerDialog" class="platform-dialog launch-picker-dialog" aria-labelledby="launch-picker-title" @close="closePicker" @click="closeOnBackdrop">
           <div class="dialog-heading">
             <h2 id="launch-picker-title">Выбор элемента запуска</h2>
             <button type="button" class="dialog-close" aria-label="Закрыть" @click="pickerDialog.close()">×</button>
           </div>
-          <div class="inline-actions">
+          <div class="launch-picker-actions">
+            <button type="button" class="button" @click="pickerDialog.close()">Назад</button>
             <button v-if="taskId" class="button" @click="cancelPick">Отменить выбор</button>
             <button v-else class="button primary" :disabled="!ready" @click="pick">Выбрать элемент</button>
             <span class="hint" role="status">{{ frameStatus || (taskId ? 'Нажмите на нужный элемент внутри сайта.' : 'Откройте нужную страницу сайта и нажмите «Выбрать элемент».') }}</span>

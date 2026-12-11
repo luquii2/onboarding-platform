@@ -567,7 +567,7 @@ h3 { font-size: 14px; font-weight: 700; }
 .editor-sidebar .step-preview-copy { min-height: 0; overflow-wrap: anywhere; }
 @media (max-width: 900px) { .app-shell { --editor-gutter: 16px; } }
 
-.appearance-settings-panel { max-width: 1024px; padding: 20px; }
+.appearance-settings-panel { width: 100%; padding: 20px; }
 .appearance-settings-bar {
   display: flex;
   flex-wrap: wrap;
@@ -583,8 +583,23 @@ h3 { font-size: 14px; font-weight: 700; }
 .appearance-style .switch-field { margin-top: 14px; }
 .appearance-style .theme-preview-panel { min-height: 260px; background: var(--canvas); border: 1px solid var(--border); border-radius: 8px; padding: 16px; }
 .launch-site-picker > .hint { margin-left: 8px; overflow-wrap: anywhere; }
-.platform-dialog.launch-picker-dialog { width: min(1000px, calc(100vw - 24px)); max-width: none; }
-.launch-picker-dialog .inline-actions { margin-bottom: 12px; }
+.platform-dialog.launch-picker-dialog {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: min(1000px, calc(100vw - 32px));
+  max-width: calc(100vw - 32px);
+  max-height: calc(100dvh - 32px);
+  padding: clamp(16px, 2.5vw, 26px);
+  overflow: auto;
+}
+.launch-picker-dialog .dialog-heading { margin-bottom: 16px; }
+.launch-picker-dialog .dialog-heading h2 { margin: 0; }
+.launch-picker-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 16px; }
+.launch-picker-actions .hint { margin: 0; }
+.sidebar .sidebar-subnav { margin: 4px 0 0 16px; padding-left: 8px; border-left: 1px solid #ffffff30; }
+.sidebar .sidebar-subnav a { min-height: 36px; padding: 7px 12px; font-size: 13px; }
+.sidebar .sidebar-subnav img { width: 16px; height: 16px; object-fit: contain; }
 @media (max-width: 760px) {
   .appearance-settings-panel { padding: 14px; }
   .appearance-style .appearance-grid { grid-template-columns: minmax(0, 1fr); }
