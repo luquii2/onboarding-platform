@@ -1,5 +1,6 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import DropdownSelect from './DropdownSelect.vue'
 import PreviewFrame from './PreviewFrame.vue'
 import { canonicalUrl, DEVICES, readProject, triggerErrors } from '../model.js'
 import { createProjectPersistence } from '../projectPersistence.js'
@@ -7,6 +8,7 @@ import { createProjectPersistence } from '../projectPersistence.js'
 const props = defineProps({ api: Object, site: Object, scenarioId: String })
 const project = ref(null), tourId = ref('')
 const error = ref(''), loadError = ref(''), loading = ref(false)
+const pickerDialog = ref(null), pickerOpen = ref(false)
 const frame = ref(null), frameStatus = ref(''), ready = ref(false), taskId = ref('')
 const currentPage = ref(''), copyStatus = ref(''), observedPages = ref([])
 const normalize = value => readProject({ ...value, siteId: props.site.id }, props.site.baseUrl)
@@ -29,7 +31,7 @@ const pages = computed(() => {
     for (const step of item.steps) if (!result.has(step.pageUrl)) result.set(step.pageUrl, step.pageUrl)
   }
   if (trigger.value?.pageUrl && !result.has(trigger.value.pageUrl)) result.set(trigger.value.pageUrl, trigger.value.pageUrl)
-  return [...result.entries()]
+  return [...result].map(([value, label]) => ({ value, label }))
 })
 
 function chooseInitialTour() {
@@ -65,8 +67,21 @@ watch([tourId, () => trigger.value?.type], () => {
   frameStatus.value = ''
   copyStatus.value = ''
   currentPage.value = ''
-  frameUrl.value = trigger.value?.pageUrl || props.site.baseUrl
+  if (pickerDialog.value?.open) pickerDialog.value.close()
 })
+
+function openPicker() {
+  frameUrl.value = trigger.value.pageUrl || props.site.baseUrl
+  pickerOpen.value = true
+  frameLoading()
+  pickerDialog.value.showModal()
+}
+
+function closePicker() {
+  pickerOpen.value = false
+  taskId.value = ''
+  ready.value = false
+}
 
 function frameReady(info) {
   try {
@@ -115,6 +130,7 @@ function onWidgetEvent(message) {
       throw new Error('Повторите выбор на текущей странице сайта.')
     }
     Object.assign(trigger.value, { pageUrl, pageScope: 'page', selector: message.selector, label: message.label || '' })
+    pickerDialog.value.close()
   } catch (failure) { frameStatus.value = failure.message }
 }
 
@@ -156,16 +172,14 @@ defineExpose({ mayLeave })
 </script>
 
 <template>
-  <section class="panel tour-launch-settings" aria-labelledby="launch-settings-title">
+  <section class="tour-launch-settings" aria-labelledby="launch-settings-title">
     <h2 id="launch-settings-title">Настройки запуска</h2>
     <p v-if="loading" role="status">Загружаем туры…</p>
     <p v-if="loadError" role="alert">{{ loadError }} <button class="text-button" @click="load">Повторить загрузку</button></p>
     <template v-if="tour">
-      <label class="field">Тур
-        <select v-model="tourId">
-          <option v-for="item in project.scenarios" :key="item.id" :value="item.id">{{ item.name }}</option>
-        </select>
-      </label>
+      <div class="field">Тур
+        <DropdownSelect v-model="tourId" label="Тур" :options="project.scenarios.map(item => ({ value: item.id, label: item.name }))" />
+      </div>
       <fieldset class="launch-methods">
         <legend>Способ запуска тура</legend>
         <label v-for="method in methods" :key="method.value" class="launch-method" :class="{ 'is-selected': trigger.type === method.value }">
@@ -178,12 +192,9 @@ defineExpose({ mayLeave })
         <legend>Где запускать тур?</legend>
         <label class="page-choice"><input v-model="trigger.pageScope" type="radio" value="all">На всех страницах сайта</label>
         <label class="page-choice"><input v-model="trigger.pageScope" type="radio" value="page">На выбранной странице</label>
-        <label v-if="trigger.pageScope === 'page'" class="field">Страница запуска
-          <select v-model="trigger.pageUrl" :aria-invalid="!!errors.pageUrl">
-            <option disabled value="">Выберите страницу</option>
-            <option v-for="[url, label] in pages" :key="url" :value="url">{{ label }}</option>
-          </select>
-        </label>
+        <div v-if="trigger.pageScope === 'page'" class="field">Страница запуска
+          <DropdownSelect v-model="trigger.pageUrl" label="Страница запуска" placeholder="Выберите страницу" :options="pages" />
+        </div>
         <p v-if="errors.pageUrl" class="field-error">{{ errors.pageUrl }}</p>
       </fieldset>
       <div v-if="trigger.type === 'offer'" class="offer-settings">
@@ -193,19 +204,24 @@ defineExpose({ mayLeave })
         <p v-for="message in [errors.title, errors.text, errors.buttonText].filter(Boolean)" :key="message" class="field-error">{{ message }}</p>
       </div>
       <div v-if="trigger.type === 'click'" class="launch-site-picker">
-        <div class="inline-actions">
-          <button v-if="taskId" class="button" @click="cancelPick">Отменить выбор</button>
-          <button v-else class="button primary" :disabled="!ready" @click="pick">Выбрать элемент</button>
-        </div>
-        <p v-if="taskId" class="hint">Нажмите на нужный элемент внутри сайта.</p>
-        <p v-else-if="trigger.selector" class="hint">Выбрано: {{ trigger.label || trigger.selector }}</p>
-        <p v-else class="hint">Откройте нужную страницу сайта, затем нажмите «Выбрать элемент».</p>
-        <p v-if="frameStatus" class="hint" role="status">{{ frameStatus }}</p>
-        <div class="launch-site-frame">
-          <PreviewFrame :key="tourId" ref="frame" :url="frameUrl" :width="DEVICES.desktop.width"
-            :height="DEVICES.desktop.height" fit-height @loading="frameLoading" @ready="frameReady"
-            @disconnected="frameStatus = $event.message" @message="onWidgetEvent" />
-        </div>
+        <button class="button" @click="openPicker">{{ trigger.selector ? 'Изменить элемент' : 'Выбрать' }}</button>
+        <span v-if="trigger.selector" class="hint">Выбрано: {{ trigger.label || trigger.selector }}</span>
+        <dialog ref="pickerDialog" class="platform-dialog launch-picker-dialog" aria-labelledby="launch-picker-title" @close="closePicker">
+          <div class="dialog-heading">
+            <h2 id="launch-picker-title">Выбор элемента запуска</h2>
+            <button type="button" class="dialog-close" aria-label="Закрыть" @click="pickerDialog.close()">×</button>
+          </div>
+          <div class="inline-actions">
+            <button v-if="taskId" class="button" @click="cancelPick">Отменить выбор</button>
+            <button v-else class="button primary" :disabled="!ready" @click="pick">Выбрать элемент</button>
+            <span class="hint" role="status">{{ frameStatus || (taskId ? 'Нажмите на нужный элемент внутри сайта.' : 'Откройте нужную страницу сайта и нажмите «Выбрать элемент».') }}</span>
+          </div>
+          <div v-if="pickerOpen" class="launch-site-frame">
+            <PreviewFrame ref="frame" :url="frameUrl" :width="DEVICES.desktop.width"
+              :height="DEVICES.desktop.height" fit-height @loading="frameLoading" @ready="frameReady"
+              @disconnected="frameStatus = $event.message" @message="onWidgetEvent" />
+          </div>
+        </dialog>
       </div>
       <div v-if="trigger.type === 'manual'">
         <code class="code-block">{{ manualCode }}</code>

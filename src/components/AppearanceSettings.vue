@@ -1,11 +1,16 @@
 <script setup>
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import DropdownSelect from './DropdownSelect.vue'
 import TourLaunchSettings from './TourLaunchSettings.vue'
 import { DEFAULT_THEME, normalizeTheme } from '../theme.js'
 const props = defineProps({ api: Object, sites: Array, selectedSiteId: String, scenarioId: String })
 const emit = defineEmits(['site-change'])
 const selectedId = ref(''), theme = ref({ ...DEFAULT_THEME }), baseline = ref(JSON.stringify(DEFAULT_THEME)), loading = ref(false), saving = ref(false), error = ref('')
 const launchSettings = ref(null)
+const section = ref(props.scenarioId ? 'launch' : 'style')
+watch(() => props.scenarioId, id => { if (id) section.value = 'launch' })
+const siteOptions = computed(() => (props.sites || []).map(item => ({ value: item.id, label: item.name })))
+const fonts = ['Inter', 'Arial', 'Georgia', 'system-ui'].map(value => ({ value, label: value === 'system-ui' ? 'Системный' : value }))
 const site = computed(() => props.sites?.find(item => item.id === selectedId.value))
 const dirty = computed(() => JSON.stringify(theme.value) !== baseline.value)
 const loaded = ref(false)
@@ -70,10 +75,8 @@ async function mayLeave() {
   if (dirty.value && validColors.value) await save()
   return !loaded.value || !dirty.value || confirm('Выйти без сохранения оформления?')
 }
-async function chooseSite(event) {
-  const nextId = event.target.value
-  if (await mayLeave()) selectedId.value = nextId
-  else event.target.value = selectedId.value
+async function chooseSite(nextId) {
+  if (nextId !== selectedId.value && await mayLeave()) selectedId.value = nextId
 }
 defineExpose({ mayLeave })
 onBeforeUnmount(() => { disposed = true; ticket++; clearTimeout(saveTimer) })
@@ -81,29 +84,41 @@ onBeforeUnmount(() => { disposed = true; ticket++; clearTimeout(saveTimer) })
 
 <template>
   <section class="page-view appearance-view">
-    <div class="view-filters"><label class="visually-hidden" for="theme-site">Сайт для оформления</label><select id="theme-site" :value="selectedId" :disabled="saving" @change="chooseSite"><option disabled value="">Выберите сайт</option><option v-for="site in sites" :key="site.id" :value="site.id">{{ site.name }}</option></select></div>
-    <TourLaunchSettings v-if="site?.baseUrl" :key="site.id" ref="launchSettings" :api="api" :site="site" :scenario-id="scenarioId" />
-    <p v-if="error" class="form-error" role="alert">{{ error }} <button v-if="!loaded && !loading" class="text-button" @click="loadTheme()">Повторить загрузку</button></p>
-    <p v-if="loaded && !validColors" class="form-error" role="alert">Укажите цвет в формате #RRGGBB, например #4F46E5.</p>
-    <p v-if="loading" class="loading-state" role="status">Загружаем оформление…</p>
-    <div v-else-if="selectedId" class="appearance-grid">
-      <form class="panel appearance-form" @submit.prevent>
-        <fieldset :disabled="!loaded"><legend>Цвета</legend><label v-for="item in [{ key: 'primaryColor', label: 'Основной цвет' }, { key: 'textColor', label: 'Цвет текста' }, { key: 'backgroundColor', label: 'Фон подсказки' }]" :key="item.key" class="theme-color-field"><span>{{ item.label }}</span><div><input v-model="theme[item.key]" type="color" :aria-label="item.label"><input v-model="theme[item.key]" type="text" :aria-label="item.label + ' HEX'" pattern="#[0-9a-fA-F]{6}" maxlength="7" required></div></label></fieldset>
-        <label class="field theme-field">Шрифт<select v-model="theme.fontFamily" :disabled="!loaded"><option>Inter</option><option>Arial</option><option>Georgia</option><option value="system-ui">Системный</option></select></label>
-        <label class="field theme-field">Скругление углов<div class="radius-control"><input v-model.number="theme.borderRadius" type="range" min="0" max="32" :disabled="!loaded"><output>{{ theme.borderRadius }} px</output></div></label>
-        <label class="switch-field">Показывать счётчик шагов<input v-model="theme.showProgress" class="switch-input" type="checkbox" :disabled="!loaded"></label>
-        <label class="switch-field">Показывать кнопку «Пропустить»<input v-model="theme.showSkip" class="switch-input" type="checkbox" :disabled="!loaded"></label>
-      </form>
-      <section class="panel theme-preview-panel" aria-label="Предпросмотр оформления">
-        <div class="panel-title"><h2>Предпросмотр</h2></div>
-        <div class="theme-demo" :style="previewStyle">
-          <article class="theme-tooltip">
-            <span class="theme-card-close" aria-hidden="true">×</span><h3>Бесплатный урок</h3><p>Нажмите, чтобы записаться на бесплатный урок.</p>
-            <small v-if="theme.showProgress">Шаг 2 из 3</small>
-            <nav><span v-if="theme.showSkip">Пропустить</span><button disabled>Назад</button><button class="theme-next" disabled>Следующий шаг</button></nav>
-          </article>
+    <div v-if="selectedId" class="panel appearance-settings-panel">
+      <div class="appearance-settings-bar">
+        <DropdownSelect :model-value="selectedId" label="Сайт для оформления" :options="siteOptions" :disabled="saving" @update:model-value="chooseSite" />
+        <div class="segmented" role="group" aria-label="Раздел настроек">
+          <button type="button" :aria-pressed="section === 'style'" @click="section = 'style'">Вид подсказки</button>
+          <button type="button" :aria-pressed="section === 'launch'" @click="section = 'launch'">Запуск тура</button>
         </div>
-      </section>
+      </div>
+      <TourLaunchSettings v-if="site?.baseUrl" v-show="section === 'launch'" :key="site.id" ref="launchSettings" :api="api" :site="site" :scenario-id="scenarioId" />
+      <div v-show="section === 'style'" class="appearance-style">
+        <p v-if="error" class="form-error" role="alert">{{ error }} <button v-if="!loaded && !loading" class="text-button" @click="loadTheme()">Повторить загрузку</button></p>
+        <p v-if="loaded && !validColors" class="form-error" role="alert">Укажите цвет в формате #RRGGBB, например #4F46E5.</p>
+        <p v-if="loading" class="loading-state" role="status">Загружаем оформление…</p>
+        <div v-else-if="selectedId" class="appearance-grid">
+          <form class="appearance-form" @submit.prevent>
+            <fieldset :disabled="!loaded"><legend>Цвета</legend><label v-for="item in [{ key: 'primaryColor', label: 'Основной цвет' }, { key: 'textColor', label: 'Цвет текста' }, { key: 'backgroundColor', label: 'Фон подсказки' }]" :key="item.key" class="theme-color-field"><span>{{ item.label }}</span><div><input v-model="theme[item.key]" type="color" :aria-label="item.label"><input v-model="theme[item.key]" type="text" :aria-label="item.label + ' HEX'" pattern="#[0-9a-fA-F]{6}" maxlength="7" required></div></label></fieldset>
+            <div class="field theme-field">Шрифт
+              <DropdownSelect v-model="theme.fontFamily" label="Шрифт" :options="fonts" :disabled="!loaded" />
+            </div>
+            <label class="field theme-field">Скругление углов<div class="radius-control"><input v-model.number="theme.borderRadius" type="range" min="0" max="32" :disabled="!loaded"><output>{{ theme.borderRadius }} px</output></div></label>
+            <label class="switch-field">Показывать счётчик шагов<input v-model="theme.showProgress" class="switch-input" type="checkbox" :disabled="!loaded"></label>
+            <label class="switch-field">Показывать кнопку «Пропустить»<input v-model="theme.showSkip" class="switch-input" type="checkbox" :disabled="!loaded"></label>
+          </form>
+          <section class="theme-preview-panel" aria-label="Предпросмотр оформления">
+            <div class="panel-title"><h2>Предпросмотр</h2></div>
+            <div class="theme-demo" :style="previewStyle">
+              <article class="theme-tooltip">
+                <span class="theme-card-close" aria-hidden="true">×</span><h3>Бесплатный урок</h3><p>Нажмите, чтобы записаться на бесплатный урок.</p>
+                <small v-if="theme.showProgress">Шаг 2 из 3</small>
+                <nav><span v-if="theme.showSkip">Пропустить</span><button disabled>Назад</button><button class="theme-next" disabled>Следующий шаг</button></nav>
+              </article>
+            </div>
+          </section>
+        </div>
+      </div>
     </div>
     <div v-else class="empty-page"><h2>Сначала добавьте сайт</h2><p>У каждого сайта свои настройки оформления подсказок.</p></div>
   </section>

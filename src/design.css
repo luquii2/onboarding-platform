@@ -203,7 +203,7 @@ h3 { font-size: 14px; font-weight: 700; }
 .analytics-tours .chart-empty { min-height: 236px; }
 .appearance-view .view-filters { justify-content: space-between; }
 .appearance-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; }
-.appearance-form, .theme-preview-panel { padding: 20px; }
+.appearance-form, .theme-preview-panel { min-width: 0; }
 .appearance-form fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
 .appearance-form legend, .theme-field { font-size: 18px; font-weight: 700; margin: 0 0 20px; }
 .theme-color-field { display: block; margin: 16px 0; font-size: 12px; font-weight: 700; }
@@ -213,7 +213,7 @@ h3 { font-size: 14px; font-weight: 700; }
 .theme-color-field input[type=color]::-webkit-color-swatch-wrapper { padding: 0; }
 .theme-color-field input[type=color]::-webkit-color-swatch { border: 0; border-radius: 7px; }
 .theme-color-field input[type=text] { width: 200px; height: 36px; padding: 8px 14px; color: var(--muted); border: 1px solid var(--border); border-radius: 8px; font-size: 14px; font-weight: 400; }
-.appearance-form .theme-field { margin: 28px 0; }
+.appearance-form .theme-field { margin: 18px 0; }
 .radius-control { display: flex; align-items: center; gap: 20px; padding-top: 16px; }
 .radius-control input { width: 100%; accent-color: var(--primary); }
 .radius-control output { min-width: 56px; font-size: 14px; font-weight: 400; color: var(--muted); }
@@ -414,7 +414,7 @@ h3 { font-size: 14px; font-weight: 700; }
 
 /* Compact editor controls and accessible popup menus. */
 .app-header > .button.launch-settings-button { order: 1; min-width: 190px; }
-.tour-launch-settings { padding: 20px; margin-bottom: 20px; }
+.tour-launch-settings { padding: 16px 0 0; }
 .tour-launch-settings > .field { max-width: 420px; }
 .launch-site-frame { height: clamp(280px, 60dvh, 640px); overflow: hidden; border: 1px solid var(--border); border-radius: 8px; background: var(--canvas); }
 .tour-launch-settings .launch-methods { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; padding: 0; border: 0; }
@@ -566,3 +566,26 @@ h3 { font-size: 14px; font-weight: 700; }
 .editor-sidebar:not(.is-editing) .inspector { flex: 0 0 auto; max-height: 45%; overflow-y: auto; }
 .editor-sidebar .step-preview-copy { min-height: 0; overflow-wrap: anywhere; }
 @media (max-width: 900px) { .app-shell { --editor-gutter: 16px; } }
+
+.appearance-settings-panel { max-width: 1024px; padding: 20px; }
+.appearance-settings-bar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--border);
+}
+.appearance-settings-bar > .dropdown-select { width: min(100%, 280px); }
+.appearance-style { padding-top: 16px; }
+.appearance-style .appearance-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; }
+.appearance-style .switch-field { margin-top: 14px; }
+.appearance-style .theme-preview-panel { min-height: 260px; background: var(--canvas); border: 1px solid var(--border); border-radius: 8px; padding: 16px; }
+.launch-site-picker > .hint { margin-left: 8px; overflow-wrap: anywhere; }
+.platform-dialog.launch-picker-dialog { width: min(1000px, calc(100vw - 24px)); max-width: none; }
+.launch-picker-dialog .inline-actions { margin-bottom: 12px; }
+@media (max-width: 760px) {
+  .appearance-settings-panel { padding: 14px; }
+  .appearance-style .appearance-grid { grid-template-columns: minmax(0, 1fr); }
+}

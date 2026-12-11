@@ -1,7 +1,7 @@
 .dropdown-select { position: relative; min-width: 0; }
 .dropdown-trigger { display: flex; width: 100%; min-width: 0; align-items: center; justify-content: space-between; gap: 12px; min-height: 40px; padding: 9px 14px; color: var(--ink); background: #fff; border: 1px solid var(--border); border-radius: 8px; font: inherit; font-size: 14px; text-align: left; cursor: pointer; }
 .dropdown-trigger > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.dropdown-chevron { flex: 0 0 auto; color: var(--muted); line-height: 1; }
+.dropdown-chevron { flex: 0 0 14px; width: 14px; height: 14px; display: grid; place-items: center; color: var(--muted); }
 .dropdown-options { position: absolute; z-index: 80; top: calc(100% + 6px); left: 0; right: 0; max-height: min(320px, 60vh); overflow: auto; padding: 6px; border: 1px solid var(--border); border-radius: 8px; background: #fff; box-shadow: 0 12px 30px #0f172a1c; }
 .dropdown-options button { display: block; width: 100%; min-height: 38px; padding: 8px 10px; border: 0; border-radius: 5px; background: transparent; color: var(--ink); text-align: left; white-space: normal; font: inherit; font-size: 14px; cursor: pointer; }
 .dropdown-options button:hover, .dropdown-options button.selected { background: var(--primary-light); color: var(--primary); }
@@ -25,14 +25,7 @@
   outline: 2px solid #818cf8;
   outline-offset: 1px;
 }
-.dropdown-select.compact .dropdown-chevron {
-  width: 12px;
-  height: 12px;
-  display: grid;
-  place-items: center;
-  font-size: 0;
-}
-.dropdown-select.compact .dropdown-chevron::before {
+.dropdown-chevron::before {
   content: '';
   width: 6px;
   height: 6px;
@@ -40,6 +33,7 @@
   border-bottom: 1.5px solid currentColor;
   transform: translateY(-1px) rotate(45deg);
 }
+.dropdown-select.open .dropdown-chevron::before { transform: translateY(2px) rotate(225deg); }
 .dropdown-select.compact .dropdown-options {
   right: auto;
   width: max-content;
@@ -57,3 +51,7 @@
 }
 .tours-view .view-filters .dropdown-select { flex: 0 1 300px; min-width: min(300px, 100%); }
 @media (max-width: 700px) { .tours-view .view-filters .dropdown-select { flex: 1 1 100%; min-width: 0; } }
+
+.field .dropdown-select { margin-top: 6px; }
+.analytics-view .view-filters .dropdown-select { min-width: min(160px, 100%); }
+@media (max-width: 700px) { .analytics-view .analytics-tour-filter { display: none; } }
