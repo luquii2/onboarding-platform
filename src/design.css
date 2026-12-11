@@ -622,6 +622,8 @@ h3 { font-size: 14px; font-weight: 700; }
   border-bottom: 1px solid var(--border);
 }
 .appearance-settings-bar > .dropdown-select { width: min(100%, 280px); }
+.appearance-preview-switch { margin-top: 16px; flex-wrap: wrap; }
+.appearance-preview-switch button { min-height: 34px; padding: 6px 12px; font-size: 13px; }
 .appearance-style { padding-top: 16px; }
 .appearance-style .appearance-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; }
 .appearance-style .switch-field { margin-top: 14px; }

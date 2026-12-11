@@ -8,6 +8,11 @@ const emit = defineEmits(['site-change'])
 const selectedId = ref(''), theme = ref({ ...DEFAULT_THEME }), baseline = ref(JSON.stringify(DEFAULT_THEME)), loading = ref(false), saving = ref(false), error = ref('')
 const launchSettings = ref(null)
 const section = ref(props.scenarioId ? 'launch' : 'style')
+const appearanceView = ref('tooltip')
+function showInvitation() {
+  section.value = 'style'
+  appearanceView.value = 'invitation'
+}
 watch(() => props.scenarioId, id => { if (id) section.value = 'launch' })
 const siteOptions = computed(() => (props.sites || []).map(item => ({ value: item.id, label: item.name })))
 const fonts = ['Inter', 'Arial', 'Georgia', 'system-ui'].map(value => ({ value, label: value === 'system-ui' ? 'Системный' : value }))
@@ -92,8 +97,14 @@ onBeforeUnmount(() => { disposed = true; ticket++; clearTimeout(saveTimer) })
           <button type="button" :aria-pressed="section === 'launch'" @click="section = 'launch'">Запуск тура</button>
         </div>
       </div>
-      <TourLaunchSettings v-if="site?.baseUrl" v-show="section === 'launch'" :key="site.id" ref="launchSettings" :api="api" :site="site" :scenario-id="scenarioId" :theme="theme" />
-      <div v-show="section === 'style'" class="appearance-style">
+      <div v-if="section === 'style'" class="appearance-preview-switch segmented" role="group" aria-label="Что оформить">
+        <button type="button" :aria-pressed="appearanceView === 'tooltip'" @click="appearanceView = 'tooltip'">Подсказка</button>
+        <button type="button" :aria-pressed="appearanceView === 'invitation'" @click="appearanceView = 'invitation'">Приглашение</button>
+      </div>
+      <TourLaunchSettings v-if="site?.baseUrl" v-show="section === 'launch' || appearanceView === 'invitation'"
+        :key="site.id" ref="launchSettings" :api="api" :site="site" :scenario-id="scenarioId" :theme="theme"
+        :invitation-only="section === 'style'" @edit-invitation="showInvitation" />
+      <div v-show="section === 'style' && appearanceView === 'tooltip'" class="appearance-style">
         <p v-if="error" class="form-error" role="alert">{{ error }} <button v-if="!loaded && !loading" class="text-button" @click="loadTheme()">Повторить загрузку</button></p>
         <p v-if="loaded && !validColors" class="form-error" role="alert">Укажите цвет в формате #RRGGBB, например #4F46E5.</p>
         <p v-if="loading" class="loading-state" role="status">Загружаем оформление…</p>

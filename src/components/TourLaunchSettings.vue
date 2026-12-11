@@ -6,7 +6,8 @@ import { canonicalUrl, DEVICES, readProject, triggerErrors } from '../model.js'
 import { normalizeTheme } from '../theme.js'
 import { createProjectPersistence } from '../projectPersistence.js'
 
-const props = defineProps({ api: Object, site: Object, scenarioId: String, theme: Object })
+const props = defineProps({ api: Object, site: Object, scenarioId: String, theme: Object, invitationOnly: Boolean })
+const emit = defineEmits(['edit-invitation'])
 const project = ref(null), tourId = ref('')
 const error = ref(''), loadError = ref(''), loading = ref(false)
 const pickerDialog = ref(null), pickerOpen = ref(false)
@@ -198,14 +199,14 @@ defineExpose({ mayLeave })
 
 <template>
   <section class="tour-launch-settings" aria-labelledby="launch-settings-title">
-    <h2 id="launch-settings-title">Настройки запуска</h2>
+    <h2 id="launch-settings-title">{{ invitationOnly ? 'Приглашение' : 'Настройки запуска' }}</h2>
     <p v-if="loading" role="status">Загружаем туры…</p>
     <p v-if="loadError" role="alert">{{ loadError }} <button class="text-button" @click="load">Повторить загрузку</button></p>
     <template v-if="tour">
       <div class="field">Тур
         <DropdownSelect v-model="tourId" label="Тур" :options="project.scenarios.map(item => ({ value: item.id, label: item.name }))" />
       </div>
-      <fieldset class="launch-methods">
+      <fieldset v-if="!invitationOnly" class="launch-methods">
         <legend>Способ запуска тура</legend>
         <label v-for="method in methods" :key="method.value" class="launch-method" :class="{ 'is-selected': trigger.type === method.value }">
           <input v-model="trigger.type" type="radio" :value="method.value">
@@ -213,7 +214,7 @@ defineExpose({ mayLeave })
         </label>
       </fieldset>
       <p v-if="error" class="form-error" role="alert">{{ error }}</p>
-      <fieldset v-if="trigger.type !== 'manual'" class="page-scope">
+      <fieldset v-if="!invitationOnly && trigger.type !== 'manual'" class="page-scope">
         <legend>Где запускать тур?</legend>
         <label class="page-choice"><input v-model="trigger.pageScope" type="radio" value="all">На всех страницах сайта</label>
         <label class="page-choice"><input v-model="trigger.pageScope" type="radio" value="page">На выбранной странице</label>
@@ -223,9 +224,10 @@ defineExpose({ mayLeave })
         <p v-if="trigger.type === 'click'" class="hint">На всех страницах тур запустится только там, где есть элемент, совпадающий с выбранным. На выбранной странице нажатие сработает только по указанному адресу.</p>
         <p v-if="errors.pageUrl" class="field-error">{{ errors.pageUrl }}</p>
       </fieldset>
-      <section v-if="trigger.type === 'offer'" class="offer-settings" aria-labelledby="offer-fields-title">
+      <button v-if="!invitationOnly && trigger.type === 'offer'" class="button" @click="emit('edit-invitation')">Настроить приглашение</button>
+      <p v-if="invitationOnly && trigger.type !== 'offer'" class="hint">Эта карточка появится на сайте, если в запуске тура выбрать «Показать приглашение».</p>
+      <section v-if="invitationOnly" class="offer-settings" aria-label="Текст приглашения">
         <div class="offer-settings-fields">
-          <h3 id="offer-fields-title">Приглашение</h3>
           <div class="offer-field-grid">
             <label class="field">Заголовок
               <input v-model="trigger.title" maxlength="120" :aria-invalid="!!errors.title">
@@ -254,7 +256,7 @@ defineExpose({ mayLeave })
           </article>
         </div>
       </section>
-      <div v-if="trigger.type === 'click'" class="launch-site-picker">
+      <div v-if="!invitationOnly && trigger.type === 'click'" class="launch-site-picker">
         <button class="button" @click="openPicker">{{ trigger.selector ? 'Изменить элемент' : 'Выбрать' }}</button>
         <span v-if="trigger.selector" class="hint">Выбрано: {{ trigger.label || trigger.selector }}</span>
         <dialog ref="pickerDialog" class="platform-dialog launch-picker-dialog" aria-labelledby="launch-picker-title" @close="closePicker" @click="closeOnBackdrop">
@@ -275,7 +277,7 @@ defineExpose({ mayLeave })
           </div>
         </dialog>
       </div>
-      <div v-if="trigger.type === 'manual'">
+      <div v-if="!invitationOnly && trigger.type === 'manual'">
         <code class="code-block">{{ manualCode }}</code>
         <button class="button" @click="copyCode">Копировать код</button>
         <span v-if="copyStatus" class="hint" role="status">{{ copyStatus }}</span>
