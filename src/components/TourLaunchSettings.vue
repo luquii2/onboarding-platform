@@ -3,9 +3,10 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import DropdownSelect from './DropdownSelect.vue'
 import PreviewFrame from './PreviewFrame.vue'
 import { canonicalUrl, DEVICES, readProject, triggerErrors } from '../model.js'
+import { normalizeTheme } from '../theme.js'
 import { createProjectPersistence } from '../projectPersistence.js'
 
-const props = defineProps({ api: Object, site: Object, scenarioId: String })
+const props = defineProps({ api: Object, site: Object, scenarioId: String, theme: Object })
 const project = ref(null), tourId = ref('')
 const error = ref(''), loadError = ref(''), loading = ref(false)
 const pickerDialog = ref(null), pickerOpen = ref(false)
@@ -15,6 +16,20 @@ const normalize = value => readProject({ ...value, siteId: props.site.id }, prop
 const tour = computed(() => project.value?.scenarios.find(item => item.id === tourId.value))
 const trigger = computed(() => tour.value?.trigger)
 const errors = computed(() => trigger.value ? triggerErrors(trigger.value, props.site.baseUrl) : {})
+const offerPreviewStyle = computed(() => {
+  const theme = normalizeTheme(props.theme)
+  const [red, green, blue] = [1, 3, 5].map(offset => parseInt(theme.primaryColor.slice(offset, offset + 2), 16))
+  const buttonText = (299 * red + 587 * green + 114 * blue) / 1000 > 145 ? '#0f172a' : '#fff'
+  const colored = theme.cardStyle === 'colored'
+  return {
+    '--offer-primary': theme.primaryColor,
+    '--offer-button-text': buttonText,
+    '--offer-surface': colored ? theme.primaryColor : theme.backgroundColor,
+    '--offer-text': colored ? buttonText : theme.textColor,
+    '--offer-radius': theme.borderRadius + 'px',
+    fontFamily: theme.fontFamily + ', sans-serif',
+  }
+})
 const manualCode = computed(() => 'window.Onboarding.start(' + JSON.stringify(tourId.value) + ');')
 const frameUrl = ref('')
 let persistence, disposed = false
@@ -208,12 +223,37 @@ defineExpose({ mayLeave })
         <p v-if="trigger.type === 'click'" class="hint">На всех страницах тур запустится только там, где есть элемент, совпадающий с выбранным. На выбранной странице нажатие сработает только по указанному адресу.</p>
         <p v-if="errors.pageUrl" class="field-error">{{ errors.pageUrl }}</p>
       </fieldset>
-      <div v-if="trigger.type === 'offer'" class="offer-settings">
-        <label class="field">Заголовок приглашения<input v-model="trigger.title" maxlength="120" :aria-invalid="!!errors.title"></label>
-        <label class="field">Текст приглашения<textarea v-model="trigger.text" rows="2" maxlength="500" :aria-invalid="!!errors.text" /></label>
-        <label class="field">Текст кнопки<input v-model="trigger.buttonText" maxlength="80" :aria-invalid="!!errors.buttonText"></label>
-        <p v-for="message in [errors.title, errors.text, errors.buttonText].filter(Boolean)" :key="message" class="field-error">{{ message }}</p>
-      </div>
+      <section v-if="trigger.type === 'offer'" class="offer-settings" aria-labelledby="offer-fields-title">
+        <div class="offer-settings-fields">
+          <h3 id="offer-fields-title">Приглашение</h3>
+          <div class="offer-field-grid">
+            <label class="field">Заголовок
+              <input v-model="trigger.title" maxlength="120" :aria-invalid="!!errors.title">
+              <small v-if="errors.title" class="field-error">{{ errors.title }}</small>
+            </label>
+            <label class="field">Текст кнопки
+              <input v-model="trigger.buttonText" maxlength="80" :aria-invalid="!!errors.buttonText">
+              <small v-if="errors.buttonText" class="field-error">{{ errors.buttonText }}</small>
+            </label>
+            <label class="field offer-message-field">Текст приглашения
+              <textarea v-model="trigger.text" rows="3" maxlength="500" :aria-invalid="!!errors.text" />
+              <small v-if="errors.text" class="field-error">{{ errors.text }}</small>
+            </label>
+          </div>
+        </div>
+        <div class="offer-preview" aria-label="Предпросмотр приглашения">
+          <h3 class="offer-preview-label">Предпросмотр</h3>
+          <article class="offer-preview-card" :style="offerPreviewStyle">
+            <span class="offer-preview-close" aria-hidden="true">×</span>
+            <h4><span class="offer-preview-icon" aria-hidden="true">?</span>{{ trigger.title || 'Нужно помочь освоиться?' }}</h4>
+            <p>{{ trigger.text || 'Пройдите короткое обучение.' }}</p>
+            <div class="offer-preview-actions" aria-hidden="true">
+              <span>Не сейчас</span>
+              <span>{{ trigger.buttonText || 'Начать обучение' }}</span>
+            </div>
+          </article>
+        </div>
+      </section>
       <div v-if="trigger.type === 'click'" class="launch-site-picker">
         <button class="button" @click="openPicker">{{ trigger.selector ? 'Изменить элемент' : 'Выбрать' }}</button>
         <span v-if="trigger.selector" class="hint">Выбрано: {{ trigger.label || trigger.selector }}</span>

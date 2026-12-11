@@ -92,7 +92,7 @@ onBeforeUnmount(() => { disposed = true; ticket++; clearTimeout(saveTimer) })
           <button type="button" :aria-pressed="section === 'launch'" @click="section = 'launch'">Запуск тура</button>
         </div>
       </div>
-      <TourLaunchSettings v-if="site?.baseUrl" v-show="section === 'launch'" :key="site.id" ref="launchSettings" :api="api" :site="site" :scenario-id="scenarioId" />
+      <TourLaunchSettings v-if="site?.baseUrl" v-show="section === 'launch'" :key="site.id" ref="launchSettings" :api="api" :site="site" :scenario-id="scenarioId" :theme="theme" />
       <div v-show="section === 'style'" class="appearance-style">
         <p v-if="error" class="form-error" role="alert">{{ error }} <button v-if="!loaded && !loading" class="text-button" @click="loadTheme()">Повторить загрузку</button></p>
         <p v-if="loaded && !validColors" class="form-error" role="alert">Укажите цвет в формате #RRGGBB, например #4F46E5.</p>
