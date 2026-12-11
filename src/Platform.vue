@@ -62,6 +62,7 @@ const localDemoSettings = computed(() => {
 })
 const showShell = computed(() => !['auth', 'session-error'].includes(mode.value) && !!user.value)
 const activeNav = computed(() => mode.value === 'editor' ? 'tours' : mode.value)
+const appearanceScenarioId = computed(() => new URLSearchParams(route.value.split('?')[1]).get('scenario') || '')
 const pageTitle = computed(() => ({ sites: 'Сайты', tours: 'Туры', analytics: 'Аналитика', appearance: 'Настройка вида подсказок', editor: 'Конструктор' })[mode.value] || 'Онбординг')
 const assetBase = import.meta.env.BASE_URL + 'design/'
 
@@ -104,6 +105,7 @@ async function go(path) {
   if (!await mayLeave()) return
   if (path !== '/login' && path !== '/register') { editorSite.value = null; editorDocument.value = null }
   location.hash = path
+  await handleRoute()
 }
 function navigate(path) {
   sidebarOpen.value = false
@@ -115,7 +117,7 @@ function editTour(siteId, scenarioId) {
   return go('/sites/' + encodeURIComponent(siteId) + (scenarioId ? '?scenario=' + encodeURIComponent(scenarioId) : ''))
 }
 function selectSite(id) {
-  if (!id) return
+  if (!id || id === selectedSiteId.value) return
   selectedSiteId.value = id
   if (!['tours', 'appearance'].includes(mode.value)) return
   const target = '/' + mode.value + '?site=' + encodeURIComponent(id)
@@ -354,6 +356,10 @@ async function onHashChange() {
     if (!await mayLeave()) { history.replaceState(null, '', '#' + route.value); return }
     editorSite.value = null; editorDocument.value = null
   }
+  if (mode.value === 'appearance' && target !== '/login' && !await mayLeave()) {
+    history.replaceState(null, '', '#' + route.value)
+    return
+  }
   handleRoute()
 }
 async function restoreSession() {
@@ -445,7 +451,7 @@ onBeforeUnmount(() => { disposed = true; routeTicket++; authTicket++; window.rem
     </main>
 
     <main v-else-if="mode === 'sites'" class="platform-content">
-      <div class="sites-heading"><p>Сайты вашей компании</p><button class="text-button" :disabled="loadingSites" @click="refreshSites">Обновить список</button></div>
+      <div class="sites-heading"><p>Сайты вашей компании</p></div>
       <p v-if="pageError" class="form-error" role="alert">{{ pageError }}</p><p v-if="pageNotice" class="form-success" role="status">{{ pageNotice }}</p>
       <p v-if="loadingSites" class="loading-state" role="status">Загружаем ваши сайты…</p>
       <section v-else-if="!sites.length && !pageError" class="empty-sites"><div class="empty-browser-graphic" aria-hidden="true"><img :src="assetBase + 'empty-browser.svg'" alt=""><img :src="assetBase + 'empty-browser-line.svg'" alt=""><img :src="assetBase + 'empty-browser-dot.svg'" alt=""><img :src="assetBase + 'empty-browser-dot.svg'" alt=""><img :src="assetBase + 'empty-browser-title.svg'" alt=""><img :src="assetBase + 'empty-browser-text.svg'" alt=""></div><h2>Добавьте первый сайт</h2><p>Подключите виджет к сайту, чтобы создавать подсказки<br> для его посетителей.</p><button class="button primary" @click="openCreateSite">+ Добавить сайт</button></section>
@@ -453,13 +459,13 @@ onBeforeUnmount(() => { disposed = true; routeTicket++; authTicket++; window.rem
     </main>
 
     <TourList v-if="mode === 'tours'" ref="toursPanel" :api="api" :sites="sites" :selected-site-id="selectedSiteId" @edit="editTour" @site-change="selectSite" @installation="openInstallation" />
-    <AppearanceSettings v-if="mode === 'appearance'" ref="appearancePanel" :api="api" :sites="sites" :selected-site-id="selectedSiteId" @site-change="selectSite" />
+    <AppearanceSettings v-if="mode === 'appearance'" ref="appearancePanel" :scenario-id="appearanceScenarioId" :api="api" :sites="sites" :selected-site-id="selectedSiteId" @site-change="selectSite" />
     <AnalyticsPanel v-if="mode === 'analytics'" :sites="sites" />
 
     <MobileEditorNotice v-if="mode === 'editor'" :email="user?.email" @analytics="navigate('/analytics')" />
     <div v-if="editorSite && !booting" v-show="mode === 'editor'" class="cloud-editor">
       <TourEditor :key="editorSite.id + ':' + previousUserId" ref="editor" class="desktop-tour-editor"
-        :site="editorSite" :initial-document="editorDocument" :api="api" @appearance="navigate('/appearance')">
+        :site="editorSite" :initial-document="editorDocument" :api="api" @appearance="go('/appearance?site=' + encodeURIComponent(editorSite.id) + '&scenario=' + encodeURIComponent($event))">
         <template #breadcrumbs>
           <nav class="editor-path" aria-label="Хлебные крошки">
             <button class="menu-toggle" aria-label="Открыть главное меню" :aria-expanded="sidebarOpen" @click="sidebarOpen = !sidebarOpen">☰</button>

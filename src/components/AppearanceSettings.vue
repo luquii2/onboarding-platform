@@ -1,9 +1,12 @@
 <script setup>
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import TourLaunchSettings from './TourLaunchSettings.vue'
 import { DEFAULT_THEME, normalizeTheme } from '../theme.js'
-const props = defineProps({ api: Object, sites: Array, selectedSiteId: String })
+const props = defineProps({ api: Object, sites: Array, selectedSiteId: String, scenarioId: String })
 const emit = defineEmits(['site-change'])
 const selectedId = ref(''), theme = ref({ ...DEFAULT_THEME }), baseline = ref(JSON.stringify(DEFAULT_THEME)), loading = ref(false), saving = ref(false), error = ref('')
+const launchSettings = ref(null)
+const site = computed(() => props.sites?.find(item => item.id === selectedId.value))
 const dirty = computed(() => JSON.stringify(theme.value) !== baseline.value)
 const loaded = ref(false)
 const validColors = computed(() => ['primaryColor', 'textColor', 'backgroundColor'].every(key => /^#[0-9a-f]{6}$/i.test(theme.value[key])))
@@ -61,6 +64,7 @@ async function save() {
 }
 
 async function mayLeave() {
+  if (launchSettings.value && !await launchSettings.value.mayLeave()) return false
   clearTimeout(saveTimer)
   if (pendingSave) await pendingSave
   if (dirty.value && validColors.value) await save()
@@ -78,6 +82,7 @@ onBeforeUnmount(() => { disposed = true; ticket++; clearTimeout(saveTimer) })
 <template>
   <section class="page-view appearance-view">
     <div class="view-filters"><label class="visually-hidden" for="theme-site">Сайт для оформления</label><select id="theme-site" :value="selectedId" :disabled="saving" @change="chooseSite"><option disabled value="">Выберите сайт</option><option v-for="site in sites" :key="site.id" :value="site.id">{{ site.name }}</option></select></div>
+    <TourLaunchSettings v-if="site?.baseUrl" :key="site.id" ref="launchSettings" :api="api" :site="site" :scenario-id="scenarioId" />
     <p v-if="error" class="form-error" role="alert">{{ error }} <button v-if="!loaded && !loading" class="text-button" @click="loadTheme()">Повторить загрузку</button></p>
     <p v-if="loaded && !validColors" class="form-error" role="alert">Укажите цвет в формате #RRGGBB, например #4F46E5.</p>
     <p v-if="loading" class="loading-state" role="status">Загружаем оформление…</p>

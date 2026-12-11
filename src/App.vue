@@ -5,7 +5,7 @@ import StepTextField from './components/StepTextField.vue'
 import DropdownSelect from './components/DropdownSelect.vue'
 import { createProjectPersistence } from './projectPersistence.js'
 import { DEFAULT_THEME, normalizeTheme } from './theme.js'
-import { DEVICES, applyTarget, canonicalUrl, configFor, createStep, createScenario, createPlayback, exportProject, isDraft, normalizeActions, readProject, validationKey, triggerKey, triggerErrors, triggerIsReady, runtimeSignature } from './model.js'
+import { DEVICES, applyTarget, canonicalUrl, configFor, createStep, createScenario, createPlayback, exportProject, isDraft, normalizeActions, readProject, validationKey, triggerIsReady, runtimeSignature } from './model.js'
 import './styles.css'
 
 const props = defineProps({ site: Object, initialDocument: Object, api: Object })
@@ -49,43 +49,17 @@ const selectedId = ref(null), device = ref('desktop')
 const editingStep = ref(null)
 const placements = { auto: 'Авто', top: 'Сверху', bottom: 'Снизу', left: 'Слева', right: 'Справа' }
 const stepButtons = { showBack: 'Назад', showSkip: 'Пропустить', showClose: 'Крестик закрытия' }
-const launchMethods = [
-  { type: 'offer', label: 'Показать приглашение', hint: 'На сайте появится окно. Тур начнётся, когда посетитель нажмёт кнопку.' },
-  { type: 'click', label: 'Запускать по клику на элемент', hint: 'Тур начнётся, когда посетитель нажмёт на выбранный элемент сайта.' },
-  { type: 'manual', label: 'Только вручную', hint: 'Тур запускается из кода вашего сайта.' },
-]
 const interaction = ref(null), playback = ref(null), launchSession = ref(null)
 const playing = computed(() => !!playback.value)
 const armed = computed(() => !!launchSession.value)
-const launchDialog = ref(null), settingsAttempted = ref(false), settingsMessage = ref(''), notification = ref(null)
+const notification = ref(null)
 const launchReady = computed(() => triggerIsReady(scenario.value, SITE))
 const launchOptions = computed(() => project.value.scenarios.map(item => ({ value: item.id, label: item.name })))
-const manualLaunchCode = computed(() => 'window.Onboarding.start(' + JSON.stringify(scenario.value.id) + ');')
 const emit = defineEmits(['appearance'])
-async function copyLaunchCode() {
-  try { await navigator.clipboard.writeText(manualLaunchCode.value); notify('Код скопирован', 'Вставьте его в код сайта в нужном месте.') }
-  catch { await showSettingsError('Не удалось скопировать код. Выделите его и скопируйте вручную.') }
-}
-const configurationErrors = computed(() => settingsAttempted.value ? triggerErrors(scenario.value.trigger, SITE) : {})
 const selected = computed(() => steps.value.find(step => step.id === (editingStep.value?.id ?? selectedId.value)))
 const viewport = computed(() => DEVICES[device.value])
 const checkJob = ref(null), checks = ref({ desktop: { state: 'idle' }, mobile: { state: 'idle' } })
 let navigationIntent = '', validationTimer, notificationTimer, highlightVersion = 0, sequence = 0, disposed = false, runRequest = 0, triggerRequest = 0
-const availablePages = computed(() => {
-  const urls = new Set([SITE, currentPage.value, ...project.value.pages.map(page => page.url), ...observedPages.value.map(page => page.url)])
-  for (const item of project.value.scenarios) {
-    for (const step of item.steps) urls.add(step.pageUrl)
-    if (item.trigger.pageUrl) urls.add(item.trigger.pageUrl)
-  }
-  return [...urls].map(url => ({ url, label: pageLabel(url) }))
-})
-watch(() => scenario.value?.trigger, () => {
-  if (!scenario.value) return
-  if (!Object.keys(triggerErrors(scenario.value.trigger, SITE)).length) {
-    scenario.value.triggerConfirmation = triggerKey(scenario.value.trigger)
-    settingsMessage.value = ''
-  }
-}, { deep: true, immediate: true })
 const waitingMessage = computed(() => {
   if (!launchSession.value) return ''
   const trigger = launchSession.value.config.scenarios[0].trigger
@@ -193,31 +167,6 @@ function clearNotification() { clearTimeout(notificationTimer); notification.val
 function notify(title, text) {
   clearNotification(); notification.value = { title, text }
   notificationTimer = setTimeout(clearNotification, 6000)
-}
-
-function resetSettingsPanel() { settingsAttempted.value = false; settingsMessage.value = '' }
-
-async function showSettingsError(message) {
-  settingsAttempted.value = true; settingsMessage.value = message
-  if (!launchDialog.value?.open) launchDialog.value?.showModal()
-
-  await nextTick()
-  launchDialog.value?.querySelector('[aria-invalid="true"]')?.focus()
-}
-
-function openLaunchSettings() {
-  settingsAttempted.value = true; settingsMessage.value = ''
-  launchDialog.value?.showModal()
-}
-
-function closeLaunchOnBackdrop(event) {
-  if (editingLocked.value || interaction.value?.kind === 'trigger') return
-  const rect = launchDialog.value?.getBoundingClientRect()
-  if (rect && (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom)) launchDialog.value.close()
-}
-
-function useCurrentPage() {
-  scenario.value.trigger.pageScope = 'page'; scenario.value.trigger.pageUrl = currentPage.value
 }
 
 function refreshChecks() {
@@ -438,19 +387,6 @@ function onWidgetEvent(message) {
     return
   }
   if (message.name === 'picked' && task && message.taskId === task.id) {
-    if (task.kind === 'trigger') {
-      try {
-        const target = project.value.scenarios.find(item => item.id === task.scenarioId)
-        if (!target) return
-        target.trigger.selector = message.selector
-        target.trigger.label = message.label || 'Выбранный элемент'
-        target.trigger.pageUrl = canonicalUrl(message.pageUrl, SITE)
-        target.trigger.pageScope = 'page'
-        interaction.value = null; sequence++
-
-      } catch (error) { notify('Не удалось выполнить действие', error.message) }
-      return
-    }
     const step = steps.value.find(item => item.id === task.stepId)
     if (!step) return
     try {
@@ -535,7 +471,6 @@ async function preview(target = scenario.value) {
     await showPlayback(playback.value)
   } catch (error) {
     notify('Не удалось выполнить действие', error.message)
-    if (!launchReady.value) showSettingsError(error.message)
   }
 }
 
@@ -548,34 +483,18 @@ async function stopPreview() {
 function addScenario() {
   if (armed.value) disableTriggers()
   else if (mainReady.value) mainFrame.value.request('cancel').catch(() => {})
-  resetSettingsPanel(); selectedId.value = null
+  selectedId.value = null
   const item = createScenario('Сценарий ' + (project.value.scenarios.length + 1))
   project.value.scenarios.push(item); project.value.activeScenarioId = item.id
 
 }
 
 async function chooseScenario(id) {
-  resetPlayback(); disableTriggers(); resetSettingsPanel(); interaction.value = null; sequence++
+  resetPlayback(); disableTriggers(); interaction.value = null; sequence++
   project.value.activeScenarioId = id
   selectedId.value = null
   if (scenario.value.steps[0]) await selectStep(scenario.value.steps[0])
   else if (mainReady.value) mainFrame.value.request('cancel').catch(() => {})
-}
-
-function deleteScenario() {
-  if (project.value.scenarios.length < 2 || !confirm('Удалить сценарий «' + scenario.value.name + '» и его шаги?')) return
-  disableTriggers(); resetSettingsPanel(); interaction.value = null; sequence++; selectedId.value = null
-  project.value.scenarios = project.value.scenarios.filter(item => item.id !== scenario.value.id)
-  project.value.activeScenarioId = project.value.scenarios[0].id
-}
-
-async function pickTrigger() {
-  launchDialog.value?.close()
-  disableTriggers(); highlightVersion++
-  const task = { id: crypto.randomUUID(), kind: 'trigger', scenarioId: scenario.value.id, phase: 'pick', actions: [] }
-  interaction.value = task
-  try { await mainFrame.value.request('pick-start', { taskId: task.id }) }
-  catch (error) { interaction.value = null; notify('Не удалось выполнить действие', error.message) }
 }
 
 function disableTriggers() {
@@ -605,7 +524,7 @@ async function syncTriggers(resetOffers = false) {
 
 async function startTour() {
   clearNotification()
-  if (!launchReady.value) { await showSettingsError('Заполните обязательные поля в настройках запуска.'); return }
+  if (!launchReady.value) { notify('Настройте запуск тура', 'Откройте «Настройку вида» и заполните обязательные поля.'); return }
   try {
     const snapshot = JSON.parse(JSON.stringify(scenario.value))
     const config = exportProject({ ...project.value, scenarios: [{ ...snapshot, enabled: true }] }, SITE)
@@ -628,7 +547,7 @@ onBeforeUnmount(() => { disposed = true; persistence?.dispose(); window.removeEv
         <div v-if="editingStep" class="editor-breadcrumb">{{ scenario.name }} › {{ editingStep.isNew ? 'Новый шаг' : 'Шаг ' + (steps.findIndex(step => step.id === editingStep.id) + 1) }}</div>
         <div v-else class="editor-title-controls"><span class="editor-title-label">Конструктор тура:</span><DropdownSelect class="scenario-select" :model-value="scenario.id" :options="launchOptions" label="Выберите сценарий" :disabled="editingLocked || !!interaction" compact @update:model-value="chooseScenario" /><button class="button create-scenario-button" aria-label="Создать тур" title="Создать тур" :disabled="editingLocked || !!interaction || project.scenarios.length >= 20" @click="addScenario"></button></div>
         <span class="connection" :class="{ online: mainReady }">{{ mainReady ? 'Сайт подключен' : 'Подключаем сайт' }}</span>
-        <button v-if="!editingStep" class="button launch-settings-button" :disabled="editingLocked || !!interaction" @click="openLaunchSettings">Настройки запуска <span v-if="!launchReady" class="setup-badge">{{ launchReady ? '' : 'Проверить' }}</span></button>
+        <button class="button launch-settings-button" :disabled="editingLocked || !!interaction || !!editingStep" @click="emit('appearance', scenario.id)">Настройка вида</button>
         <button v-if="cloud && !editingStep" class="button primary" :disabled="editingLocked || serverState.busy || !!interaction" @click="publishProject">Опубликовать</button>
         <button v-if="playing || armed" class="button" @click="stopPreview">Остановить тур</button>
         <button v-else class="button" :disabled="!mainReady || !steps.length || !!interaction || editingLocked" @click="previewEditedTour">{{ editingStep ? 'Предпросмотр тура' : 'Предпросмотр' }}</button>
@@ -639,25 +558,6 @@ onBeforeUnmount(() => { disposed = true; persistence?.dispose(); window.removeEv
       <button class="notice-close" aria-label="Закрыть уведомление" @click="clearNotification">×</button>
       <strong>{{ notification.title }}</strong><p>{{ notification.text }}</p>
     </div>
-
-    <dialog ref="launchDialog" class="platform-dialog launch-dialog" aria-labelledby="launch-settings-title" @click="closeLaunchOnBackdrop" @cancel="launchDialog?.close()">
-      <div class="dialog-heading"><div><h2 id="launch-settings-title">Настройки запуска</h2><p class="hint">Параметры автоматически сохраняются вместе с туром.</p></div><button class="dialog-close" aria-label="Закрыть настройки запуска" @click="launchDialog.close()">×</button></div>
-      <p v-if="settingsMessage" class="settings-error" role="alert">{{ settingsMessage }}</p>
-      <fieldset class="launch-methods" :disabled="editingLocked || !!interaction">
-        <legend>Способ запуска тура</legend>
-        <label v-for="method in launchMethods" :key="method.type" class="launch-method" :class="{ 'is-selected': scenario.trigger.type === method.type }"><input v-model="scenario.trigger.type" type="radio" :value="method.type"><span><strong>{{ method.label }}</strong><span v-if="method.type === 'offer'" class="setup-badge ready">Рекомендуем</span><small>{{ method.hint }}</small></span></label>
-      </fieldset>
-      <fieldset v-if="scenario.trigger.type !== 'manual'" class="page-scope" :disabled="editingLocked || !!interaction"><legend>{{ scenario.trigger.type === 'offer' ? 'Где показывать приглашение?' : 'Где ждать нажатия?' }}</legend>
-        <label class="page-choice"><input v-model="scenario.trigger.pageScope" type="radio" value="all"> На всех страницах сайта</label>
-        <label class="page-choice"><input v-model="scenario.trigger.pageScope" type="radio" value="page"> На выбранной странице</label>
-        <div v-if="scenario.trigger.pageScope === 'page'" class="page-picker"><label class="field">Страница запуска<select v-model="scenario.trigger.pageUrl" :aria-invalid="!!configurationErrors.pageUrl"><option disabled value="">Выберите страницу</option><option v-for="page in availablePages" :key="page.url" :value="page.url">{{ page.label }}</option></select></label><p v-if="configurationErrors.pageUrl" class="field-error">{{ configurationErrors.pageUrl }}</p><button class="button small" :disabled="!mainReady" @click="useCurrentPage">Использовать открытую страницу</button></div>
-      </fieldset>
-      <div v-if="scenario.trigger.type === 'click'"><button class="button" :disabled="!mainReady || editingLocked || !!interaction" :aria-invalid="!!configurationErrors.selector" @click="pickTrigger">Выбрать элемент запуска</button><p class="hint">{{ scenario.trigger.selector ? 'Выбрано: ' + (scenario.trigger.label || 'элемент сайта') : 'Выберите элемент на предпросмотре сайта.' }}</p><p v-if="configurationErrors.selector" class="field-error">{{ configurationErrors.selector }}</p></div>
-      <div v-if="scenario.trigger.type === 'offer'" class="offer-settings"><label class="field">Заголовок приглашения<input v-model="scenario.trigger.title" maxlength="120" :disabled="editingLocked || !!interaction" :aria-invalid="!!configurationErrors.title"></label><p v-if="configurationErrors.title" class="field-error">{{ configurationErrors.title }}</p><label class="field">Текст приглашения<textarea v-model="scenario.trigger.text" rows="2" maxlength="500" :disabled="editingLocked || !!interaction" :aria-invalid="!!configurationErrors.text" /></label><p v-if="configurationErrors.text" class="field-error">{{ configurationErrors.text }}</p><label class="field">Текст кнопки<input v-model="scenario.trigger.buttonText" maxlength="80" :disabled="editingLocked || !!interaction" :aria-invalid="!!configurationErrors.buttonText"></label><p v-if="configurationErrors.buttonText" class="field-error">{{ configurationErrors.buttonText }}</p></div>
-      <div v-if="scenario.trigger.type === 'manual'" class="manual-launch"><code class="code-block">{{ manualLaunchCode }}</code><button class="button" type="button" @click="copyLaunchCode">Копировать</button></div>
-      <div class="scenario-help"><strong>Как начнётся обучение</strong><p v-if="scenario.trigger.type === 'offer'">После запуска тура приглашение появится на выбранных страницах. Шаги начнутся после нажатия посетителем его кнопки.</p><p v-else-if="scenario.trigger.type === 'click'">После запуска тура виджет будет ждать нажатия на выбранный элемент.</p><p v-else>Тур запускается вызовом window.Onboarding.start() из кода сайта.</p></div>
-      <div class="launch-dialog-actions"><span class="hint">{{ launchReady ? 'Настройки готовы и сохраняются автоматически.' : 'Заполните обязательные поля.' }}</span><button class="button" @click="emit('appearance')">Настроить вид подсказок</button><button class="button primary" @click="launchDialog.close()">Готово</button></div>
-    </dialog>
 
     <div class="workspace">
       <section class="panel preview-panel" aria-label="Предпросмотр сайта">
@@ -713,8 +613,7 @@ onBeforeUnmount(() => { disposed = true; persistence?.dispose(); window.removeEv
               <button class="button primary" :disabled="serverState.busy || editingLocked || !!interaction || isDraft(selected)" @click="closeStepEditor(true)">Сохранить шаг</button>
             </div>
           </template>
-          <div v-if="interaction?.kind === 'trigger'" class="interaction-card"><strong>Выберите элемент запуска в окне сайта</strong><p>Нажмите на элемент, по которому пользователь должен запускать этот тур. Выбор сохраняется автоматически.</p><button class="button subtle" @click="cancelInteraction">Отменить настройку</button></div>
-          <template v-else-if="selected && !editingStep">
+          <template v-else-if="selected">
             <div class="panel-title"><h2>Настройка шага</h2><span v-if="isDraft(selected)" class="draft-badge">Черновик</span></div>
             <p class="step-preview-copy">{{ selected.title || 'Без заголовка' }}<span>{{ isDraft(selected) ? 'Сначала выберите элемент сайта.' : 'Предпросмотр шага показан на сайте слева.' }}</span></p>
             <button class="button full-width" :disabled="editingLocked || !!interaction" @click="openStepEditor(selected)">Редактировать</button>

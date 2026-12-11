@@ -414,26 +414,20 @@ h3 { font-size: 14px; font-weight: 700; }
 
 /* Compact editor controls and accessible popup menus. */
 .app-header > .button.launch-settings-button { order: 1; min-width: 190px; }
-.launch-settings-button .setup-badge { margin-left: 6px; }
-.launch-dialog { width: min(880px, calc(100vw - 32px)); max-width: 880px; max-height: min(88dvh, 900px); overflow-y: auto; }
-.launch-dialog .dialog-heading { align-items: flex-start; }
-.launch-dialog .dialog-heading h2 { margin: 0 0 4px; }
-.launch-dialog .launch-methods { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; padding: 0; border: 0; }
-.launch-dialog .launch-methods legend { margin-bottom: 10px; font-size: 13px; font-weight: 700; }
-.launch-dialog .launch-method { display: flex; align-items: flex-start; gap: 8px; padding: 12px; border: 1px solid var(--border); border-radius: 8px; }
-.launch-dialog .launch-method.is-selected { border-color: var(--primary); background: var(--primary-light); }
-.launch-dialog .launch-method > span { min-width: 0; }
-.launch-dialog .launch-method small { display: block; margin-top: 6px; color: var(--muted); line-height: 1.5; }
-.launch-dialog .page-scope { margin: 18px 0; }
-.launch-dialog .offer-settings { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
-.launch-dialog .offer-settings .field { margin: 8px 0; }
-.launch-dialog .scenario-help { margin-top: 18px; padding: 12px; border-radius: 8px; background: #f8fafc; }
-.launch-dialog-actions { display: flex; align-items: center; justify-content: flex-end; gap: 12px; padding-top: 16px; margin-top: 18px; border-top: 1px solid var(--border); }
-.launch-dialog-actions .hint { margin-right: auto; }
+.tour-launch-settings { padding: 20px; margin-bottom: 20px; }
+.tour-launch-settings > .field { max-width: 420px; }
+.launch-site-frame { height: clamp(280px, 60dvh, 640px); overflow: hidden; border: 1px solid var(--border); border-radius: 8px; background: var(--canvas); }
+.tour-launch-settings .launch-methods { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; padding: 0; border: 0; }
+.tour-launch-settings .launch-methods legend { margin-bottom: 10px; font-size: 13px; font-weight: 700; }
+.tour-launch-settings .launch-method { display: flex; align-items: flex-start; gap: 8px; padding: 12px; border: 1px solid var(--border); border-radius: 8px; }
+.tour-launch-settings .launch-method.is-selected { border-color: var(--primary); background: var(--primary-light); }
+.tour-launch-settings .launch-method > span { min-width: 0; }
+.tour-launch-settings .page-scope { margin: 18px 0; }
+.tour-launch-settings .offer-settings { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+.tour-launch-settings .offer-settings .field { margin: 8px 0; }
 .step-preview-copy { min-height: 60px; color: var(--ink); font-weight: 700; }
 .step-preview-copy span { display: block; margin-top: 8px; color: var(--muted); font-size: 12px; font-weight: 400; }
-@media (max-width: 900px) { .launch-dialog .launch-methods { grid-template-columns: minmax(0, 1fr); } .launch-dialog .offer-settings { grid-template-columns: minmax(0, 1fr); gap: 0; } }
-@media (max-width: 700px) { .launch-dialog-actions { align-items: stretch; flex-direction: column; } .launch-dialog-actions .hint { margin: 0; } }
+@media (max-width: 900px) { .tour-launch-settings .launch-methods { grid-template-columns: minmax(0, 1fr); } .tour-launch-settings .offer-settings { grid-template-columns: minmax(0, 1fr); gap: 0; } }
 
 /* Each auth view occupies the available browser viewport. */
 .auth-shell {
