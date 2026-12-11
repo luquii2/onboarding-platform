@@ -597,6 +597,30 @@ h3 { font-size: 14px; font-weight: 700; }
 .launch-picker-dialog .dialog-heading h2 { margin: 0; }
 .launch-picker-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 16px; }
 .launch-picker-actions .hint { margin: 0; }
+.sidebar-nav-item.has-submenu { position: relative; }
+.sidebar .has-submenu > a { padding-right: 48px; }
+.sidebar-subnav-toggle {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: #c7d2fe;
+}
+.sidebar-subnav-toggle:hover { background: #ffffff19; color: white; }
+.sidebar-subnav-toggle span {
+  width: 7px;
+  height: 7px;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: translateY(-2px) rotate(45deg);
+}
+.sidebar-subnav-toggle[aria-expanded=true] span { transform: translateY(2px) rotate(225deg); }
 .sidebar .sidebar-subnav { margin: 4px 0 0 16px; padding-left: 8px; border-left: 1px solid #ffffff30; }
 .sidebar .sidebar-subnav a { min-height: 36px; padding: 7px 12px; font-size: 13px; }
 .sidebar .sidebar-subnav img { width: 16px; height: 16px; object-fit: contain; }

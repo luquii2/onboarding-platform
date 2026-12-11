@@ -1,5 +1,12 @@
 <script setup>
-defineProps({ active: String, open: Boolean, collapsed: Boolean, accountName: String })
+import { ref, watch } from 'vue'
+
+const props = defineProps({ active: String, open: Boolean, collapsed: Boolean, accountName: String })
+const toursExpanded = ref(false)
+watch(() => props.active, active => {
+  if (active === 'appearance') toursExpanded.value = true
+}, { immediate: true })
+
 const emit = defineEmits(['navigate', 'toggle-collapse', 'close', 'connection', 'logout', 'logout-all'])
 const baseUrl = import.meta.env.BASE_URL
 const items = [
@@ -21,12 +28,17 @@ const items = [
     </button>
     <button class="sidebar-close" aria-label="Закрыть меню" @click="emit('close')">×</button>
     <nav>
-      <div v-for="item in items" :key="item.id" class="sidebar-nav-item">
+      <div v-for="item in items" :key="item.id" class="sidebar-nav-item" :class="{ 'has-submenu': item.id === 'tours' }">
         <a :href="'#' + item.path" :class="{ active: active === item.id }"
           :aria-current="active === item.id ? 'page' : undefined" @click.prevent="emit('navigate', item.path)">
           <img :src="baseUrl + 'design/nav-' + item.id + '.svg'" alt="">{{ item.label }}
         </a>
-        <div v-if="item.id === 'tours'" class="sidebar-subnav" role="group" aria-label="Туры">
+        <button v-if="item.id === 'tours'" type="button" class="sidebar-subnav-toggle"
+          :aria-label="toursExpanded ? 'Свернуть подменю туров' : 'Раскрыть подменю туров'"
+          :aria-expanded="toursExpanded" aria-controls="sidebar-tour-submenu" @click="toursExpanded = !toursExpanded">
+          <span aria-hidden="true"></span>
+        </button>
+        <div v-if="item.id === 'tours'" v-show="toursExpanded" id="sidebar-tour-submenu" class="sidebar-subnav" role="group" aria-label="Туры">
           <a href="#/appearance" :class="{ active: active === 'appearance' }"
             :aria-current="active === 'appearance' ? 'page' : undefined" @click.prevent="emit('navigate', '/appearance')">
             <img :src="baseUrl + 'design/nav-appearance.svg'" alt="">Настройка вида
