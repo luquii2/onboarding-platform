@@ -5,7 +5,6 @@ from fastapi import APIRouter, Depends, Query
 
 from api.deps import CurrentUser, DbSession, get_owned_site
 from api.errors import api_error
-from api.stubs import EXAMPLE_SITE_ID
 from schemas.analytics import (
     AnalyticsFilters,
     AnalyticsSummary,
@@ -13,10 +12,9 @@ from schemas.analytics import (
     Funnel,
     FunnelFilters,
     FunnelStep,
-    ScenarioStats,
     Timeseries,
-    TimeseriesPoint,
 )
+from services.analytics import build_summary, build_timeseries
 
 
 router = APIRouter(prefix="/analytics", tags=["Аналитика"])
@@ -116,47 +114,24 @@ FunnelParams = Annotated[FunnelFilters, Depends(get_funnel_filters)]
 
 @router.get(
     "/summary",
-    summary="Сводка: запуски, пропуски, дошли до конца",
+    summary="Сводка по прохождениям",
 )
-def summary(filters: Filters) -> AnalyticsSummary:
-    return AnalyticsSummary(
-        period_from=filters.date_from,
-        period_to=filters.date_to,
-        started_runs=1240,
-        skipped_runs=310,
-        completed_runs=720,
-        completion_rate=0.58,
-        scenarios=[
-            ScenarioStats(
-                site_id=EXAMPLE_SITE_ID,
-                scenario_id="school-intro",
-                name="Знакомство со школой",
-                started_runs=1240,
-                skipped_runs=310,
-                completed_runs=720,
-                completion_rate=0.58,
-            )
-        ],
-    )
+def summary(
+    filters: Filters,
+    db: DbSession,
+) -> AnalyticsSummary:
+    return build_summary(db, filters)
 
 
-@router.get("/timeseries", summary="Данные для графика по дням")
-def timeseries(filters: Filters) -> Timeseries:
-    points = []
-    day = filters.date_from
-
-    while day < filters.date_to:
-        points.append(
-            TimeseriesPoint(
-                day=day,
-                started_runs=170,
-                skipped_runs=40,
-                completed_runs=100,
-            )
-        )
-        day += timedelta(days=1)
-
-    return Timeseries(points=points)
+@router.get(
+    "/timeseries",
+    summary="Данные для графика по дням",
+)
+def timeseries(
+    filters: Filters,
+    db: DbSession,
+) -> Timeseries:
+    return build_timeseries(db, filters)
 
 
 @router.get("/funnel", summary="Воронка по шагам сценария")

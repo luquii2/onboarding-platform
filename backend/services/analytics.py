@@ -1,10 +1,18 @@
-from datetime import datetime, time, timezone
+from datetime import datetime, time, timedelta, timezone
 
-from sqlalchemy import Select, select
-from sqlalchemy.dialects.postgresql import distinct_on
+from sqlalchemy import Date, Select, cast, func, select
+from sqlalchemy.dialects.postgresql import JSONPATH, distinct_on
+from sqlalchemy.orm import Session
 
-from models import Event, Site
-from schemas.analytics import AnalyticsFilters, FunnelFilters
+from models import Event, ProjectDraft, Publication, Site
+from schemas.analytics import (
+    AnalyticsFilters,
+    AnalyticsSummary,
+    FunnelFilters,
+    ScenarioStats,
+    Timeseries,
+    TimeseriesPoint,
+)
 
 
 def select_runs(filters: AnalyticsFilters) -> Select:
@@ -77,3 +85,155 @@ def select_run_events(filters: AnalyticsFilters) -> Select:
         )
         .where(Event.occurred_at >= runs.c.started_at)
     )
+
+def run_outcomes(filters: AnalyticsFilters):
+    return (
+        select_run_events(filters)
+        .where(
+            Event.name.in_(
+                ["tour_started", "tour_completed", "tour_skipped"]
+            )
+        )
+        .ext(distinct_on(Event.site_id, Event.run_id))
+        .order_by(
+            Event.site_id,
+            Event.run_id,
+            Event.name == "tour_started",
+            Event.occurred_at,
+            Event.id,
+        )
+        .subquery("outcomes")
+    )
+
+def metrics(runs):
+    return (
+        func.count().label("started"),
+        func.count().filter(
+            runs.c.name == "tour_completed"
+        ).label("completed"),
+        func.count().filter(
+            runs.c.name == "tour_skipped"
+        ).label("skipped"),
+    )
+
+def build_summary(
+    db: Session,
+    filters: AnalyticsFilters,
+) -> AnalyticsSummary:
+    runs = run_outcomes(filters)
+
+    stats = (
+        select(
+            runs.c.site_id,
+            runs.c.scenario_id,
+            func.max(runs.c.config_version).label("version"),
+            *metrics(runs),
+        )
+        .group_by(runs.c.site_id, runs.c.scenario_id)
+        .subquery("stats")
+    )
+
+    path = "$.scenarios[*] ? (@.id == $id)"
+
+    variables = func.jsonb_build_object(
+        "id", stats.c.scenario_id
+    )
+
+    title = func.jsonb_path_query_first(
+        Publication.config,
+        cast(path + ".name", JSONPATH),
+        variables,
+    )
+
+    in_draft = func.jsonb_path_exists(
+        ProjectDraft.data,
+        cast(path, JSONPATH),
+        variables,
+    )
+
+    query = (
+        select(
+            stats,
+            title.label("title"),
+            in_draft.label("in_draft"),
+        )
+        .outerjoin(
+            Publication,
+            (Publication.site_id == stats.c.site_id)
+            & (Publication.version == stats.c.version),
+        )
+        .outerjoin(
+            ProjectDraft,
+            ProjectDraft.site_id == stats.c.site_id,
+        )
+        .order_by(
+            stats.c.started.desc(),
+            stats.c.site_id,
+            stats.c.scenario_id,
+        )
+    )
+
+    scenarios = [
+        ScenarioStats(
+            site_id=row.site_id,
+            scenario_id=row.scenario_id,
+            name=row.title or row.scenario_id,
+            is_deleted=row.in_draft is False,
+            started_runs=row.started,
+            completed_runs=row.completed,
+            skipped_runs=row.skipped,
+            completion_rate=row.completed / row.started,
+        )
+        for row in db.execute(query)
+    ]
+
+    started = sum(item.started_runs for item in scenarios)
+    completed = sum(item.completed_runs for item in scenarios)
+    skipped = sum(item.skipped_runs for item in scenarios)
+
+    return AnalyticsSummary(
+        period_from=filters.date_from,
+        period_to=filters.date_to,
+        started_runs=started,
+        completed_runs=completed,
+        skipped_runs=skipped,
+        completion_rate=completed / started if started else None,
+        scenarios=scenarios,
+    )
+
+def build_timeseries(
+    db: Session,
+    filters: AnalyticsFilters,
+) -> Timeseries:
+    runs = run_outcomes(filters)
+
+    day = cast(
+        func.timezone("UTC", runs.c.started_at),
+        Date,
+    ).label("day")
+
+    query = select(day, *metrics(runs)).group_by(day)
+
+    rows = {
+        row.day: row
+        for row in db.execute(query)
+    }
+
+    points = []
+    current = filters.date_from
+
+    while current < filters.date_to:
+        row = rows.get(current)
+
+        points.append(
+            TimeseriesPoint(
+                day=current,
+                started_runs=row.started if row else 0,
+                completed_runs=row.completed if row else 0,
+                skipped_runs=row.skipped if row else 0,
+            )
+        )
+
+        current += timedelta(days=1)
+
+    return Timeseries(points=points)

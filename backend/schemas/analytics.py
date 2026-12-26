@@ -26,6 +26,7 @@ class ScenarioStats(CamelModel):
     site_id: str
     scenario_id: str
     name: str
+    is_deleted: bool
     started_runs: int
     skipped_runs: int
     completed_runs: int
@@ -38,7 +39,7 @@ class AnalyticsSummary(CamelModel):
     started_runs: int
     skipped_runs: int
     completed_runs: int
-    completion_rate: float
+    completion_rate: float | None
     scenarios: list[ScenarioStats]
 
 
