@@ -110,7 +110,20 @@ onBeforeUnmount(() => { disposed = true; ticket++; clearTimeout(saveTimer) })
         <p v-if="loading" class="loading-state" role="status">Загружаем оформление…</p>
         <div v-else-if="selectedId" class="appearance-grid">
           <form class="appearance-form" @submit.prevent>
-            <fieldset :disabled="!loaded"><legend>Цвета</legend><label v-for="item in [{ key: 'primaryColor', label: 'Основной цвет' }, { key: 'textColor', label: 'Цвет текста' }, { key: 'backgroundColor', label: 'Фон подсказки' }]" :key="item.key" class="theme-color-field"><span>{{ item.label }}</span><div><input v-model="theme[item.key]" type="color" :aria-label="item.label"><input v-model="theme[item.key]" type="text" :aria-label="item.label + ' HEX'" pattern="#[0-9a-fA-F]{6}" maxlength="7" required></div></label></fieldset>
+            <fieldset :disabled="!loaded">
+              <legend>Цвета</legend>
+              <div v-for="item in [
+                { key: 'primaryColor', label: 'Основной цвет' },
+                { key: 'textColor', label: 'Цвет текста' },
+                { key: 'backgroundColor', label: 'Фон подсказки' },
+              ]" :key="item.key" class="theme-color-field" role="group" :aria-label="item.label">
+                <span>{{ item.label }}</span>
+                <div>
+                  <input v-model="theme[item.key]" type="color" :aria-label="item.label">
+                  <input v-model="theme[item.key]" type="text" :aria-label="item.label + ' HEX'" pattern="#[0-9a-fA-F]{6}" maxlength="7" required>
+                </div>
+              </div>
+            </fieldset>
             <div class="field theme-field">Шрифт
               <DropdownSelect v-model="theme.fontFamily" label="Шрифт" :options="fonts" :disabled="!loaded" />
             </div>
