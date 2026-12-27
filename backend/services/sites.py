@@ -1,14 +1,15 @@
 from datetime import datetime, timedelta, timezone
 
-from sqlalchemy import distinct, func, select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from core.config import settings
-from models import Event, ProjectDraft, Site
+from models import ProjectDraft, Site
+from schemas.analytics import AnalyticsFilters
 from schemas.site import InstallationStatus, SiteResponse
+from services.analytics import select_runs
 
 
-# статус виджета по времени последнего сигнала
 def installation_status(site: Site) -> InstallationStatus:
     if site.last_seen_at is None:
         return "not_detected"
@@ -16,31 +17,42 @@ def installation_status(site: Site) -> InstallationStatus:
     return "connected" if site.last_seen_at >= active_since else "inactive"
 
 
-# собирает карточки для списка сайтов: два запроса на весь список, а не по запросу на сайт
-def build_site_responses(db: Session, sites: list[Site]) -> list[SiteResponse]:
+def build_site_responses(
+    db: Session,
+    sites: list[Site],
+) -> list[SiteResponse]:
     site_ids = [site.id for site in sites]
+
     if not site_ids:
         return []
 
-    # число туров: длина списка scenarios внутри JSON черновика, считает сама база
     scenarios_count = dict(
         db.execute(
-            select(ProjectDraft.site_id, func.jsonb_array_length(ProjectDraft.data["scenarios"]))
+            select(
+                ProjectDraft.site_id,
+                func.jsonb_array_length(
+                    ProjectDraft.data["scenarios"]
+                ),
+            )
             .where(ProjectDraft.site_id.in_(site_ids))
         ).all()
     )
 
-    # запуски за 7 дней: число разных прохождений с событием tour_started
-    week_ago = datetime.now(timezone.utc) - timedelta(days=7)
+    end = datetime.now(timezone.utc).date() + timedelta(days=1)
+
+    filters = AnalyticsFilters(
+        owner_id=sites[0].owner_id,
+        date_from=end - timedelta(days=7),
+        date_to=end,
+    )
+
+    runs = select_runs(filters).subquery()
+
     starts = dict(
         db.execute(
-            select(Event.site_id, func.count(distinct(Event.run_id)))
-            .where(
-                Event.site_id.in_(site_ids),
-                Event.name == "tour_started",
-                Event.received_at >= week_ago,
-            )
-            .group_by(Event.site_id)
+            select(runs.c.site_id, func.count())
+            .where(runs.c.site_id.in_(site_ids))
+            .group_by(runs.c.site_id)
         ).all()
     )
 

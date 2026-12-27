@@ -2,18 +2,15 @@ import json
 
 from core.urls import page_belongs_to_site
 from models import Site
-from schemas.project import Action, Project, Scenario, Step, Trigger
+from schemas.project import Action, Project, Scenario, Step, StepDisplay, Trigger
 
-# максимальный размер проекта в байтах (как в панели: 500 КБ)
 MAX_PROJECT_BYTES = 500_000
 
 
-# размер проекта в байтах UTF-8
 def project_size(data: dict) -> int:
     return len(json.dumps(data, ensure_ascii=False).encode("utf-8"))
 
 
-# адреса страниц проекта, которые не относятся к сайту
 def foreign_pages(project: Project, site: Site) -> list[str]:
     urls = [page.url for page in project.pages]
     for scenario in project.scenarios:
@@ -23,12 +20,10 @@ def foreign_pages(project: Project, site: Site) -> list[str]:
     return [url for url in urls if not page_belongs_to_site(url, site.origin, site.base_path)]
 
 
-# область запуска с тем же правилом, что triggerPageScope в src/model.js
 def page_scope(trigger: Trigger) -> str:
     return trigger.page_scope or ("page" if trigger.page_url else "all")
 
 
-# подпись настроек запуска — точная копия функции triggerKey из src/model.js
 def trigger_key(trigger: Trigger) -> str:
     key = {
         "type": trigger.type,
@@ -44,7 +39,6 @@ def trigger_key(trigger: Trigger) -> str:
     return json.dumps(key, ensure_ascii=False, separators=(",", ":"))
 
 
-# ошибки настроек запуска — те же проверки, что triggerErrors в src/model.js
 def trigger_errors(trigger: Trigger, site: Site) -> list[str]:
     errors = []
     if trigger.type == "offer":
@@ -64,12 +58,10 @@ def trigger_errors(trigger: Trigger, site: Site) -> list[str]:
     return errors
 
 
-# шаг без выбранного элемента — как isDraft в src/model.js
 def step_is_draft(step: Step) -> bool:
     return not (step.selector or step.variants.desktop.selector or step.variants.mobile.selector)
 
 
-# все причины, по которым проект нельзя опубликовать
 def readiness_errors(project: Project, site: Site) -> list[dict]:
     enabled = [scenario for scenario in project.scenarios if scenario.enabled]
     if not enabled:
@@ -94,7 +86,6 @@ def readiness_errors(project: Project, site: Site) -> list[dict]:
     return errors
 
 
-# действия подготовки в том же виде, что normalizeActions в src/model.js
 def export_actions(actions: list[Action]) -> list[dict]:
     result = []
     for action in actions:
@@ -105,7 +96,6 @@ def export_actions(actions: list[Action]) -> list[dict]:
     return result
 
 
-# настройки шага для устройства — как configFor в src/model.js
 def export_variant(step: Step, device: str) -> dict:
     variant = getattr(step.variants, device)
     return {
@@ -114,11 +104,12 @@ def export_variant(step: Step, device: str) -> dict:
     }
 
 
-# сценарий для конфигурации виджета — как exportProject в src/model.js
 def export_scenario(scenario: Scenario) -> dict:
     trigger = scenario.trigger.model_dump(mode="json")
+
     if scenario.trigger.type == "manual" or page_scope(scenario.trigger) != "page":
         trigger["pageUrl"] = ""
+
     return {
         "id": scenario.id,
         "name": scenario.name,
@@ -129,6 +120,12 @@ def export_scenario(scenario: Scenario) -> dict:
                 "id": step.id,
                 "title": step.title,
                 "text": step.text,
+                "placement": step.placement,
+                "showBack": step.show_back,
+                "showSkip": step.show_skip,
+                "showClose": step.show_close,
+                "highlight": step.highlight,
+                "dimBackground": step.dim_background,
                 "pageUrl": step.page_url,
                 "selector": step.selector,
                 "variants": {
@@ -141,6 +138,14 @@ def export_scenario(scenario: Scenario) -> dict:
     }
 
 
-# включённые сценарии проекта в формате конфигурации виджета
 def export_scenarios(project: Project) -> list[dict]:
     return [export_scenario(scenario) for scenario in project.scenarios if scenario.enabled]
+
+def compact_step_defaults(data: dict) -> None:
+    defaults = StepDisplay().model_dump(by_alias=True)
+
+    for scenario in data["scenarios"]:
+        for step in scenario["steps"]:
+            for key, value in defaults.items():
+                if step.get(key) == value:
+                    step.pop(key)

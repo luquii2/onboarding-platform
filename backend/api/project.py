@@ -5,7 +5,12 @@ from api.deps import DbSession, OwnedSite
 from api.errors import api_error
 from models import ProjectDraft, Publication, Site
 from schemas.project import Project, ProjectResponse, ProjectSaveRequest
-from services.publishing import MAX_PROJECT_BYTES, foreign_pages, project_size
+from services.publishing import (
+    MAX_PROJECT_BYTES,
+    compact_step_defaults,
+    foreign_pages,
+    project_size,
+)
 
 router = APIRouter(prefix="/sites", tags=["Конструктор"])
 
@@ -30,6 +35,49 @@ def get_project(site: OwnedSite, db: DbSession) -> ProjectResponse:
     )
 
 
+def check_step_limits(body: ProjectSaveRequest, site: Site) -> None:
+    previous = None
+
+    for scenario in body.project.scenarios:
+        for step in scenario.steps:
+            for field, limit in (("title", 60), ("text", 200)):
+                value = getattr(step, field)
+
+                if len(value.encode("utf-16-le")) // 2 <= limit:
+                    continue
+
+                if previous is None:
+                    draft = site.draft
+
+                    if draft.revision != body.base_revision:
+                        raise api_error(
+                            409,
+                            "REVISION_CONFLICT",
+                            "Загрузите актуальную версию проекта.",
+                            currentRevision=draft.revision,
+                        )
+
+                    previous = {
+                        (s["id"], item["id"]): item
+                        for s in draft.data.get("scenarios", [])
+                        for item in s.get("steps", [])
+                    }
+
+                old = previous.get((scenario.id, step.id), {})
+
+                if old.get(field) != value:
+                    label = "Заголовок" if field == "title" else "Текст"
+
+                    raise api_error(
+                        422,
+                        "STEP_FIELD_TOO_LONG",
+                        f"{label} шага не должен превышать {limit} символов.",
+                        scenarioId=scenario.id,
+                        stepId=step.id,
+                        field=field,
+                        limit=limit,
+                    )
+
 @router.put("/{site_id}/project", summary="Сохранить черновик проекта")
 def save_project(body: ProjectSaveRequest, site: OwnedSite, db: DbSession) -> ProjectResponse:
     # siteId внутри проекта всегда совпадает с сайтом из адреса
@@ -44,8 +92,17 @@ def save_project(body: ProjectSaveRequest, site: OwnedSite, db: DbSession) -> Pr
             urls=outside,
         )
 
+        check_step_limits(body, site)
+
     data = project.model_dump(mode="json", exclude_none=True)
-    if project_size(data) > MAX_PROJECT_BYTES:
+
+    size = project_size(data)
+
+    if size > MAX_PROJECT_BYTES:
+        compact_step_defaults(data)
+        size = project_size(data)
+
+    if size > MAX_PROJECT_BYTES:
         raise api_error(
             status.HTTP_413_CONTENT_TOO_LARGE,
             "PROJECT_TOO_LARGE",
