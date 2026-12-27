@@ -123,8 +123,19 @@ export function createApi({ baseUrl, getToken = () => null, onUnauthorized = () 
     } finally { clearTimeout(timer); signal?.removeEventListener('abort', abort) }
   }
   const id = value => encodeURIComponent(value)
+  function report(name, filters, signal) {
+    const query = new URLSearchParams()
+    for (const [key, value] of Object.entries(filters)) {
+      if (value != null && value !== '') query.set(key, String(value))
+    }
+    return request('/analytics/' + name + '?' + query, { signal })
+  }
+
   return {
     base, request,
+    analyticsSummary: (filters, signal) => report('summary', filters, signal),
+    analyticsTimeseries: (filters, signal) => report('timeseries', filters, signal),
+    analyticsFunnel: (filters, signal) => report('funnel', filters, signal),
     register: body => request('/auth/register', { method: 'POST', body, auth: false }),
     login: body => request('/auth/login', { method: 'POST', body, auth: false }),
     me: options => request('/auth/me', options),
