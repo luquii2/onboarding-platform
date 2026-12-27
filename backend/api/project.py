@@ -92,7 +92,7 @@ def save_project(body: ProjectSaveRequest, site: OwnedSite, db: DbSession) -> Pr
             urls=outside,
         )
 
-        check_step_limits(body, site)
+    check_step_limits(body, site)
 
     data = project.model_dump(mode="json", exclude_none=True)
 
