@@ -69,8 +69,10 @@ function resource(source, load, refresh = retry) {
   return { data, error, busy }
 }
 
-const { data: totals, error: summaryError, busy: loading } = resource(filters, props.api.analyticsSummary)
-const { data: series, error: chartError, busy: chartBusy } = resource(filters, props.api.analyticsTimeseries)
+const refreshChart = ref(0)
+const reportRefresh = computed(() => [retry.value, refreshChart.value])
+const { data: totals, error: summaryError, busy: loading } = resource(filters, props.api.analyticsSummary, reportRefresh)
+const { data: series, error: chartError, busy: chartBusy } = resource(filters, props.api.analyticsTimeseries, reportRefresh)
 const { data: draft, error: draftError } = resource(() => scope.value?.siteId, props.api.loadProject)
 // Reuse the general report when no tour is selected.
 const { data: history, error: historyError } = resource(() => hasTour.value && scope.value, props.api.analyticsSummary)
@@ -100,6 +102,17 @@ const metrics = computed(() => [
   ['Запуски', totals.value?.startedRuns], ['Завершения', totals.value?.completedRuns],
   ['Пропуски', totals.value?.skippedRuns], ['Конверсия', rate(totals.value?.completionRate)],
 ])
+const inconsistent = computed(() => {
+  if (!totals.value || !series.value) return false
+  return series.value.points.reduce((sum, p) => sum + p.startedRuns, 0) !== totals.value.startedRuns
+})
+// Events may arrive between the two independent report requests.
+watch([filters, retry], () => { refreshChart.value = 0 })
+watch(inconsistent, (mismatch, _, cleanup) => {
+  if (!mismatch || refreshChart.value) return
+  const timer = setTimeout(() => { refreshChart.value++ }, 500)
+  cleanup(() => clearTimeout(timer))
+})
 const peak = computed(() => Math.max(0, ...(series.value?.points || []).map(p => p.startedRuns)))
 const hovered = ref(null)
 watch(series, () => { hovered.value = null })
@@ -119,6 +132,7 @@ watch(series, () => { hovered.value = null })
       </div>
       <p v-if="draftError || historyError" role="alert">Список туров неполный. <button class="text-button" @click="retry++">Повторить</button></p>
       <p v-if="summaryError" role="alert">{{ summaryError }} <button class="text-button" @click="retry++">Повторить</button></p>
+      <p v-if="hasTour" class="scope-note">Сводка и график учитывают все версии тура. Воронка показывает выбранную публикацию.</p>
       <div class="metrics-grid">
         <article v-for="[label, value] in metrics" :key="label" class="panel metric">
           <span>{{ label }}</span><strong>{{ loading ? '…' : value == null ? '—' : number(value) }}</strong>
@@ -129,6 +143,10 @@ watch(series, () => { hovered.value = null })
           <h2>Запуски по дням · UTC</h2>
           <div v-if="chartBusy" class="chart-empty">Загружаем график…</div>
           <div v-else-if="chartError" class="chart-empty" role="alert">{{ chartError }}<button class="text-button" @click="retry++">Повторить</button></div>
+          <div v-else-if="inconsistent" class="chart-empty" role="status">
+            {{ refreshChart ? 'Сумма по дням не совпадает со сводкой.' : 'Уточняем данные…' }}
+            <button v-if="refreshChart" class="text-button" @click="retry++">Обновить отчёт</button>
+          </div>
           <div v-else-if="!peak" class="chart-empty">За этот период запусков нет</div>
           <template v-else>
             <div class="readout" aria-live="polite">{{ hovered ? date(hovered.day) + ' · Запуски: ' + number(hovered.startedRuns) : 'Максимум за день: ' + number(peak) }}</div>
@@ -183,6 +201,7 @@ watch(series, () => { hovered.value = null })
 
 <style scoped>
 .analytics-view .analytics-tours { display:block; min-width:0 }
+.scope-note { margin:0 0 16px; color:var(--muted); font-size:14px }
 .view-filters { flex-wrap:wrap }
 .view-filters :deep(.dropdown-select) { max-width:100% }
 .table-scroll { overflow:auto }
@@ -198,7 +217,7 @@ small { display:block }
 .plot button { position:relative; display:flex; align-items:end; justify-content:center; flex:1; min-width:0; border:0; background:none; padding:0; cursor:pointer }
 .plot span { position:absolute; top:calc(100% + 8px); font-size:11px }
 i { display:block; background:var(--primary); border-radius:5px }
-.plot i { width:75%; max-width:44px; min-height:2px; border-radius:4px 4px 0 0 }
+.plot i { width:75%; max-width:44px;  border-radius:4px 4px 0 0 }
 .plot button:is(:hover,:focus) i { background:#312e81 }
 .funnel-chart { min-width:0; overflow-wrap:anywhere }
 .funnel-chart :deep(.dropdown-select) { margin:16px 0; width:100%; min-width:0 }
