@@ -128,7 +128,7 @@ def test_default_period():
 
 
 @pytest.mark.parametrize("report", REPORTS)
-def test_permissions_and_filters(client, report):
+def test_permissions_and_filters(client, report, published):
     params = {
         **DATES,
         "device": "mobile",
@@ -331,6 +331,7 @@ def add_event(
     site="school",
     version=1,
     device="mobile",
+    step_id=None,
 ):
     db.add(
         Event(
@@ -340,11 +341,11 @@ def add_event(
             run_id=run,
             event_id=uuid4().hex,
             name=name,
+            step_id=step_id,
             device=device,
             occurred_at=datetime.fromisoformat(ts),
         )
     )
-
 
 def test_empty_reports(client):
     summary = client.get(
@@ -519,3 +520,124 @@ def test_two_sites(client, db):
     assert tours["school"]["completionRate"] == 1
     assert tours["shop"]["completionRate"] == 0
     assert tours["shop"]["isDeleted"] is False
+
+@pytest.fixture
+def published(db):
+    scenario = {
+        "id": "intro",
+        "name": "Знакомство",
+        "steps": [
+            {"id": "b", "title": "Профиль"},
+            {"id": "a", "title": "Настройки"},
+        ],
+    }
+
+    db.add(Publication(
+        site_id="school",
+        version=1,
+        config={"scenarios": [scenario]},
+    ))
+
+    db.flush()
+
+
+def test_funnel_counts(client, db, published):
+    start = "2026-12-07T23:59:55Z"
+    end = "2026-12-08T00:00:02Z"
+
+    for run in ("r1", "r2", "r3"):
+        add_event(db, run, "tour_started", start, step_id="b")
+
+    for run in ("r1", "r2", "r1"):
+        add_event(db, run, "step_shown", start, step_id="b")
+
+    for _ in range(2):
+        add_event(db, "r1", "step_completed", end, step_id="b")
+
+    add_event(db, "r1", "step_shown", end, step_id="a")
+    add_event(db, "other", "step_shown", start, step_id="a")
+    db.flush()
+
+    data = client.get(
+        URL + "funnel", params=DATES | FUNNEL
+    ).json()
+
+    assert data["startedRuns"] == 3
+    assert data["scenarioName"] == "Знакомство"
+
+    first, last = data["steps"]
+
+    assert first["stepId"] == "b"
+    assert first["shownRuns"] == 2
+    assert first["completedRuns"] == 1
+    assert first["shownRate"] == pytest.approx(2 / 3)
+
+    assert last["stepId"] == "a"
+    assert last["shownRuns"] == 1
+    assert last["completedRuns"] == 0
+
+
+def test_funnel_version(client, db, published):
+    db.add(ProjectDraft(
+        site_id="school",
+        data={"scenarios": []},
+    ))
+
+    ts = "2026-12-02T10:00:00Z"
+
+    for version, device in [
+        (1, "mobile"),
+        (1, "desktop"),
+        (2, "mobile"),
+    ]:
+        run = f"{version}-{device}"
+
+        add_event(
+            db, run, "tour_started", ts,
+            version=version, device=device,
+        )
+
+        add_event(
+            db, run, "step_shown", ts,
+            version=version, step_id="b",
+        )
+
+    db.flush()
+
+    params = DATES | FUNNEL | {"device": "mobile"}
+
+    data = client.get(
+        URL + "funnel", params=params
+    ).json()
+
+    assert data["startedRuns"] == 1
+    assert data["steps"][0]["title"] == "Профиль"
+    assert data["steps"][0]["shownRuns"] == 1
+    assert data["steps"][1]["shownRate"] == 0
+
+
+def test_funnel_empty(client, published):
+    data = client.get(
+        URL + "funnel", params=DATES | FUNNEL
+    ).json()
+
+    assert data["startedRuns"] == 0
+    assert len(data["steps"]) == 2
+
+    for step in data["steps"]:
+        assert step["shownRuns"] == step["completedRuns"] == 0
+        assert step["shownRate"] is None
+
+
+def test_funnel_missing(client, published):
+    for extra, code in [
+        ({"configVersion": 99}, "VERSION_NOT_FOUND"),
+        ({"scenarioId": "missing"}, "SCENARIO_NOT_FOUND"),
+    ]:
+        response = client.get(
+            URL + "funnel",
+            params=DATES | FUNNEL | extra,
+        )
+
+        assert response.status_code == 404
+        assert response.json()["detail"]["code"] == code

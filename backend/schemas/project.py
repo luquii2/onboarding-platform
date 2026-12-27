@@ -1,7 +1,7 @@
 from datetime import datetime
 from typing import Annotated, Literal
 
-from pydantic import ConfigDict, Field, field_validator, model_validator
+from pydantic import ConfigDict, Field, StrictBool, field_validator, model_validator
 
 from schemas.base import CamelModel, ClientId, HexColor
 
@@ -29,12 +29,21 @@ class Variants(CamelModel):
     desktop: Variant = Field(default_factory=Variant)
     mobile: Variant = Field(default_factory=Variant)
 
-class Step(CamelModel):
+class StepDisplay(CamelModel):
+    placement: Literal["auto", "top", "bottom", "left", "right"] = "auto"
+    show_back: StrictBool = True
+    show_skip: StrictBool = True
+    show_close: StrictBool = True
+    highlight: StrictBool = True
+    dim_background: StrictBool = True
+
+
+class Step(StepDisplay):
     model_config = ConfigDict(extra="allow")
 
     id: ClientId
-    title: str = Field("", max_length=120)
-    text: str = Field("", max_length=2000)
+    title: str = Field("", max_length=120, description="При изменении до 60 единиц UTF-16")
+    text: str = Field("", max_length=2000, description="При изменении до 200 единиц UTF-16")
     page_url: Url
     selector: str = Field("", max_length=2000)
     variants: Variants = Field(default_factory=Variants)

@@ -11,10 +11,9 @@ from schemas.analytics import (
     Device,
     Funnel,
     FunnelFilters,
-    FunnelStep,
     Timeseries,
 )
-from services.analytics import build_summary, build_timeseries
+from services.analytics import build_funnel, build_summary, build_timeseries
 
 
 router = APIRouter(prefix="/analytics", tags=["Аналитика"])
@@ -135,29 +134,5 @@ def timeseries(
 
 
 @router.get("/funnel", summary="Воронка по шагам сценария")
-def funnel(filters: FunnelParams) -> Funnel:
-    return Funnel(
-        site_id=filters.site_id,
-        scenario_id=filters.scenario_id,
-        config_version=filters.config_version,
-        steps=[
-            FunnelStep(
-                step_id="step-1",
-                title="Шаг 1",
-                shown_runs=1240,
-                completed_runs=960,
-            ),
-            FunnelStep(
-                step_id="step-2",
-                title="Шаг 2",
-                shown_runs=960,
-                completed_runs=760,
-            ),
-            FunnelStep(
-                step_id="step-3",
-                title="Шаг 3",
-                shown_runs=760,
-                completed_runs=720,
-            ),
-        ],
-    )
+def funnel(filters: FunnelParams, db: DbSession) -> Funnel:
+    return build_funnel(db, filters)

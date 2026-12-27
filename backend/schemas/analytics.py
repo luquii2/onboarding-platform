@@ -59,10 +59,13 @@ class FunnelStep(CamelModel):
     title: str
     shown_runs: int
     completed_runs: int
+    shown_rate: float | None
 
 
 class Funnel(CamelModel):
     site_id: str
     scenario_id: str
+    scenario_name: str
     config_version: int
+    started_runs: int
     steps: list[FunnelStep]

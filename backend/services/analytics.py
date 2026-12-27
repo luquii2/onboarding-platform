@@ -1,14 +1,17 @@
 from datetime import datetime, time, timedelta, timezone
 
-from sqlalchemy import Date, Select, cast, func, select
+from sqlalchemy import Date, Select, case, cast, func, select
 from sqlalchemy.dialects.postgresql import JSONPATH, distinct_on
 from sqlalchemy.orm import Session
 
+from api.errors import api_error
 from models import Event, ProjectDraft, Publication, Site
 from schemas.analytics import (
     AnalyticsFilters,
     AnalyticsSummary,
+    Funnel,
     FunnelFilters,
+    FunnelStep,
     ScenarioStats,
     Timeseries,
     TimeseriesPoint,
@@ -237,3 +240,68 @@ def build_timeseries(
         current += timedelta(days=1)
 
     return Timeseries(points=points)
+
+def build_funnel(db: Session, filters: FunnelFilters) -> Funnel:
+    config = db.scalar(
+        select(Publication.config).where(
+            Publication.site_id == filters.site_id,
+            Publication.version == filters.config_version,
+        )
+    )
+
+    if config is None:
+        raise api_error(404, "VERSION_NOT_FOUND", "Такой версии нет")
+
+    scenario = next(
+        (s for s in config["scenarios"] if s["id"] == filters.scenario_id),
+        None,
+    )
+
+    if scenario is None:
+        raise api_error(404, "SCENARIO_NOT_FOUND", "В этой версии нет такого тура")
+
+    events = (
+        select_run_events(filters)
+        .where(Event.name.in_(["tour_started", "step_shown", "step_completed"]))
+        .subquery()
+    )
+
+    target = case((events.c.name != "tour_started", events.c.step_id))
+
+    query = select(
+        events.c.name,
+        target,
+        func.count(events.c.run_id.distinct()),
+    ).group_by(events.c.name, target)
+
+    counts = {
+        (name, step_id): total
+        for name, step_id, total in db.execute(query)
+    }
+
+    started = counts.get(("tour_started", None), 0)
+    steps = []
+
+    for number, step in enumerate(scenario["steps"], start=1):
+        step_id = step["id"]
+        shown = counts.get(("step_shown", step_id), 0)
+        completed = counts.get(("step_completed", step_id), 0)
+
+        steps.append(
+            FunnelStep(
+                step_id=step_id,
+                title=step.get("title") or f"Шаг {number}",
+                shown_runs=shown,
+                completed_runs=completed,
+                shown_rate=shown / started if started else None,
+            )
+        )
+
+    return Funnel(
+        site_id=filters.site_id,
+        scenario_id=filters.scenario_id,
+        scenario_name=scenario["name"],
+        config_version=filters.config_version,
+        started_runs=started,
+        steps=steps,
+    )
